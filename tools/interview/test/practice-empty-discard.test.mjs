@@ -147,7 +147,7 @@ after(() => { setTimeout(() => process.exit(0), 300); });
 
 test('/api/sessions：人性化标题 + 事件计数 + 时间倒序', async () => {
   const t = preparedRoot();
-  const real = createSession(t, { mode: 'historical_import', source: 'import', applicationNum: 461, round: '一面' });
+  const real = createSession(t, { mode: 'historical_import', source: 'import', applicationNum: 990001, round: '一面' });
   const older = createSession(t, { mode: 'mock_assisted', source: 'studio-practice' });
   const { appendEvent } = await import('../core/sessions.mjs');
   appendEvent(t, older.session_id, { type: 'question.detected', payload: { question_text: '测试' } }); // 有内容才不会被空场过滤
@@ -162,7 +162,7 @@ test('/api/sessions：人性化标题 + 事件计数 + 时间倒序', async () =
   const list = r.json.sessions;
   assert.equal(list.length, 2);
   const bySrc = Object.fromEntries(list.map((s) => [s.source, s]));
-  assert.match(bySrc.import.title, /真实面试 · #461 · 一面/, `标题应人性化：${bySrc.import.title}`);
+  assert.match(bySrc.import.title, /真实面试 · #990001 · 一面/, `标题应人性化：${bySrc.import.title}`);
   assert.match(bySrc['studio-practice'].title, /文字练习 · 完整提词/, `练习标题：${bySrc['studio-practice'].title}`);
   assert.ok(list[0].created_at >= list[1].created_at, '应按时间倒序');
   assert.deepEqual(bySrc.import.counts, { q: 0, rate: 0, finals: 0, finished: false });

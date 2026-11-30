@@ -57,13 +57,13 @@ test('[I3] https base_url → 443 端口与 node:https 传输', async () => {
   assert.equal(opts2.mod, 'http');
 });
 
-test('[I4] app.js 从 URL 取 token 并清理地址栏', async () => {
-  const app = readFileSync(join(HERE, '..', '..', '..', 'apps', 'interview-studio', 'app.js'), 'utf8');
+test('[I4] 前端从 URL 取 token 并清理地址栏（现居 src/api/client.ts）', async () => {
+  const app = readFileSync(join(HERE, '..', '..', '..', 'apps', 'interview-studio', 'src', 'api', 'client.ts'), 'utf8');
   assert.ok(app.includes('URLSearchParams'), '缺 URLSearchParams');
   assert.ok(app.includes('replaceState'), '缺地址栏清理');
 });
 
-test('[I6] rate 以服务端 revealed 为准；未知 question_ref 拒绝', async () => {
+test('[I6] rate 独立性由服务端判定（伪造 assisted/revealed 无效）；未知 ref 拒绝', async () => {
   const t = mkdtempSync(join(tmpdir(), 'ib-p3fix2-'));
   const { execFileSync } = await import('node:child_process');
   execFileSync('node', [join(HERE, '..', 'cli.mjs'), 'init', '--root', t], { encoding: 'utf8' });
@@ -79,13 +79,20 @@ test('[I6] rate 以服务端 revealed 为准；未知 question_ref 拒绝', asyn
     const start = await F('/api/practice/start', { method: 'POST', body: { mode: 'mock_blind' } });
     const sid = start.json.session_id;
     const q = await F(`/api/practice/${sid}/question`, { method: 'POST', body: { text: '你如何限制查询权限？' } });
-    // 伪造 revealed:true —— 服务端状态是未揭示，必须以服务端为准
-    await F(`/api/practice/${sid}/rate`, { method: 'POST', body: { question_ref: q.json.question_ref, score: 4, revealed: true } });
+    const at = q.json.attempt_id;
+    // 未提交先评分 → 400（SPEC §5.1：提交前不产生任何评分资格）
+    const early = await F(`/api/practice/${sid}/rate`, { method: 'POST', body: { attempt_id: at, score: 4 } });
+    assert.equal(early.status, 400);
+    await F(`/api/practice/${sid}/submit`, { method: 'POST', body: { attempt_id: at, answer: '按角色过滤。' } });
+    await F(`/api/practice/${sid}/reveal`, { method: 'POST', body: { attempt_id: at } });
+    // 伪造 assisted:false / revealed:true —— 服务端从事件时序判定，不信请求体
+    const forged = await F(`/api/practice/${sid}/rate`, { method: 'POST', body: { attempt_id: at, score: 4, assisted: false, revealed: true } });
+    assert.equal(forged.json.assisted, false, '盲测+提交后揭示 → 独立（与自报字段无关）');
     const detail = await F(`/api/sessions/${sid}`);
     const rating = detail.json.events.filter((e) => e.type === 'rating.self').at(-1);
-    assert.equal(rating?.payload?.revealed, false, 'revealed 必须由服务端状态决定（payload 内）');
+    assert.equal(rating?.payload?.assisted, false, 'payload 内的服务端判定为准');
     // 未知 ref → 404
-    const bad = await F(`/api/practice/${sid}/rate`, { method: 'POST', body: { question_ref: 'pq-unknown1', score: 4, revealed: true } });
+    const bad = await F(`/api/practice/${sid}/rate`, { method: 'POST', body: { attempt_id: 'at-unknown1', score: 4 } });
     assert.equal(bad.status, 404);
   } finally {
     srv.closeAllConnections();

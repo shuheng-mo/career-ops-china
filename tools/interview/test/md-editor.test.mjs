@@ -1,7 +1,7 @@
 // 结构化编辑器：md ↔ 纯文本往返（用户不懂 md 语法也能编辑）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSections, composeSections, sectionsToText, textToMd } from '../../../apps/interview-studio/md-editor.mjs';
+import { parseSections, composeSections, sectionsToText, textToMd } from '../../../apps/interview-studio/legacy/md-editor.mjs';
 
 const MD = '## 30 秒版\n一段概述文字。\n\n## 详细版\n- 要点一\n- 要点二\n> 引用句\n\n## 技术边界\n- 边界一';
 

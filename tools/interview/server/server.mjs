@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static.mjs';
 
-const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'interview-studio');
+const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'interview-studio', 'dist');
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -67,8 +67,13 @@ export function createStudioServer(root, { port = 8790, token = randomToken(), h
       return json(res, 404, { ok: false, message: `未知 API：${url.pathname}` });
     }
 
-    // 静态资源
-    const r = serveStatic(APP_DIR, url.pathname);
+    // 静态资源（Vite 构建产物）+ SPA 深链回落：
+    // 仅五个应用路由与根路径回落 index.html；其余（含穿越目标、未知路径）保持 404，不 fallback
+    const SPA_ROUTES = ['/', '/overview', '/knowledge', '/interviews', '/practice', '/replay'];
+    let r = serveStatic(APP_DIR, url.pathname);
+    if (r.status === 404 && SPA_ROUTES.includes(url.pathname)) {
+      r = serveStatic(APP_DIR, '/index.html');
+    }
     if (r.status === 200) {
       const headers = {
         'Content-Type': r.contentType,

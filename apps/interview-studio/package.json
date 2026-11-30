@@ -1,0 +1,27 @@
+{
+  "name": "interview-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Interview Studio 前端（BLACKDOG Precision v1.1）。dev = 演示数据（隔离 fixture）；build 产物 dist 由 tools/interview studio server 服务，走真实 API。",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5183",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5184",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.20.7",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11"
+  }
+}

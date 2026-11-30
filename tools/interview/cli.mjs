@@ -279,6 +279,13 @@ const commands = {
       const srv = await createStudioServer(root, { port, token });
       srv.attachWs({ token, asrConfig: { createProvider: asr.createProvider } });
       const real = srv.address().port;
+      const distDir = join(REPO_ROOT, 'apps', 'interview-studio', 'dist');
+      if (!existsSync(distDir)) {
+        console.log(`⚠ 前端尚未构建（${distDir} 不存在），页面将打不开。先运行：`);
+        console.log(`    npm --prefix apps/interview-studio install`);
+        console.log(`    npm run interview:studio:build`);
+        console.log(`  构建完成后重启本服务。`);
+      }
       console.log(`✓ Interview Studio 已启动（仅本机）：`);
       console.log(`  http://127.0.0.1:${real}/?token=${token}`);
       console.log(`  token: ${token}`);
@@ -349,7 +356,7 @@ const commands = {
     if (jsonFlag) return output(jsonFlag, stats);
     const lines = stats.blocks.map((b) => {
       const pct = (v) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
-      return `  ${b.block_id}  频率:${pct(b.frequency)} 掌握:${pct(b.mastery)} 辅助掌握:${pct(b.mastery_assisted)} 优先级:${pct(b.priority)}${b.needs_review ? ' ⛔事实冲突' : ''}${b.low_sample ? ' （样本<5）' : ''}`;
+      return `  ${b.block_id}  频率:${pct(b.frequency)} 掌握:${pct(b.mastery)} 辅助掌握:${pct(b.mastery_assisted)} 优先级:${pct(b.priority)}${b.needs_review ? ' ⛔事实冲突' : ''}${b.frequency_low_sample ? ' （场次<5）' : ''}${b.mastery_low_sample ? ' （独立样本<5）' : ''}`;
     });
     console.log(`真实样本 ${stats.real_samples} 场${stats.note ? `\n⚠ ${stats.note}` : ''}\n${lines.join('\n')}`);
   },

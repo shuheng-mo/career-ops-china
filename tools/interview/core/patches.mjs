@@ -131,6 +131,19 @@ export function applyPatch(root, patchId) {
   if (patch.status !== 'approved') throw new ValidationError(`patch ${patchId} 状态为 ${patch.status}，只有 approved 可 apply`);
   const line = (extra) => `- ${new Date().toISOString()} ${patch.type} ${patch.target_id || ''} (${patchId}) ${patch.reason}${extra || ''}`;
 
+  // 应用时重验 base revision（SPEC §3.5：批准到应用之间存在 stale window，禁止过期写入）。
+  // 过期 → patch 置 stale 落盘（可基于新版本重建提案），不写正文。
+  if (['alias_add', 'block_edit', 'archive', 'merge'].includes(patch.type) && patch.target_id) {
+    const block = readBlockById(root, patch.target_id);
+    if (!block) throw new ValidationError(`目标块不存在：${patch.target_id}`);
+    if (patch.base_revision != null && block.frontMatter.revision !== patch.base_revision) {
+      patch.status = 'stale';
+      savePatch(root, patch);
+      appendChangelog(root, line(' [stale：目标块已前进，未写入]'));
+      throw new ValidationError(`patch ${patchId} 已过期（stale）：目标块当前 revision ${block.frontMatter.revision}，提案基于 ${patch.base_revision}。请基于新版本重建提案。`);
+    }
+  }
+
   if (patch.type === 'alias_add') {
     const block = readBlockById(root, patch.target_id);
     const add = patch.proposed_diff.questions_add || [];

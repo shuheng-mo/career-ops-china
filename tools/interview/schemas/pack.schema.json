@@ -13,7 +13,7 @@
     "created_at": { "type": "string", "maxLength": 64 },
     "kb_revision": { "type": "string", "maxLength": 64 },
     "cv_source": { "type": "string", "maxLength": 128 },
-    "cv_snapshot_hash": { "type": "string", "maxLength": 64 },
+    "cv_snapshot_hash": { "type": ["string", "null"], "maxLength": 64 },
     "submitted_pdf": { "type": ["string", "null"], "maxLength": 256 },
     "jd_source": { "type": ["string", "null"], "maxLength": 512 },
     "report_source": { "type": ["string", "null"], "maxLength": 256 },

@@ -37,6 +37,20 @@ function daysSince(iso) {
   return (Date.now() - new Date(iso).getTime()) / 86400000;
 }
 
+// review 落盘之后又发生角色纠正 / 对齐确认的场：review 结论已不可靠（SPEC §3.6）
+// —— mastery 排除、标记待重新复盘；频率不受影响（读对齐现状而非 review）
+function reviewStale(root, session, review) {
+  if (!review) return false;
+  const reviewedAt = new Date(review.reviewed_at).getTime();
+  try {
+    return readEvents(root, session.session_id).some((e) =>
+      (e.type === 'segment.corrected' || e.type === 'alignment.confirmed')
+      && new Date(e.at).getTime() > reviewedAt);
+  } catch {
+    return false;
+  }
+}
+
 export function computeStats(root, { track, round, days } = {}) {
   const { paths } = resolveRoot(root);
   const blocks = readBlocks(root).filter((b) => !track || (b.frontMatter.tracks || []).includes(track));
@@ -61,35 +75,58 @@ export function computeStats(root, { track, round, days } = {}) {
   const indepScores = new Map(); // block_id -> [{score, at, session_id}]
   const assistedScores = new Map();
   const needsReviewBlocks = new Set();
+  const staleReviews = []; // review 之后又发生角色/对齐纠正的场：mastery 排除、待重新复盘
 
-  // frequency 门槛 = 被问到且对齐（matched），与事实冲突解耦（冲突只压制 mastery）
-  for (const { session, review } of realSamples) {
+  // 事实冲突仍以 review 为权威源（复盘判定的 needs_review）
+  // 频率：以 questions.json 的确认对齐为权威现状（review.questions 可能滞后于确认后的修改）
+  // 仅 status=matched 计 hit（ambiguous 待人工二选一，不算命中）；同场同块至多一次
+  for (const { session, questions, review } of realSamples) {
     for (const q of review.questions) {
-      if (!q.block_id) continue;
-      if (q.needs_review) needsReviewBlocks.add(q.block_id);
-      const hits = hitsByBlock.get(q.block_id) || new Set();
-      hits.add(session.session_id);
-      hitsByBlock.set(q.block_id, hits);
+      if (q.block_id && q.needs_review) needsReviewBlocks.add(q.block_id);
+    }
+    const stale = reviewStale(root, session, review);
+    if (stale) staleReviews.push(session.session_id);
+    for (const q of questions) {
+      if (q.alignment?.status !== 'matched') continue;
+      for (const bid of q.alignment.matched_block_ids || []) {
+        const hits = hitsByBlock.get(bid) || new Set();
+        hits.add(session.session_id);
+        hitsByBlock.set(bid, hits);
+      }
     }
   }
   // mastery 池：independent（含 mock_blind）与 assisted，来自全部 session 的 review
-  // 无 review 的练习 session：rating.self 事件（服务端 revealed 标记）作为掌握度样本
+  // review 之后发生角色/对齐纠正的场排除（不可靠，待重新复盘；不影响频率——频率读对齐现状）
+  // 无 review 的练习 session：rating.self 事件作为掌握度样本（同 attempt 重复评级取最后一次）
   // 冲突块从所有场次收集（硬闸门不区分场次类型）
+  const ratingSelfPool = (s, pool, ev) => {
+    const arr = pool.get(ev.payload.block) || [];
+    arr.push({ score: ev.payload.score / 4, at: ev.at, session_id: s.session_id });
+    pool.set(ev.payload.block, arr);
+  };
   for (const s of sessions) {
     const review = readReview(paths, s.session_id);
     if (!review) {
-      // 练习 session（Practice 页产生）：从事件流取自评
+      // 练习 session（Practice 页产生）：从事件流取自评；按 attempt 去重取最后
       if (s.mode === 'mock_blind' || s.mode === 'mock_assisted' || s.mode === 'mock_anchor') {
+        const lastByAttempt = new Map();
         for (const ev of readEvents(root, s.session_id)) {
           if (ev.type !== 'rating.self' || !ev.payload?.block) continue;
-          const pool = ev.payload.revealed ? assistedScores : indepScores;
-          const arr = pool.get(ev.payload.block) || [];
-          arr.push({ score: ev.payload.score / 4, at: ev.at, session_id: s.session_id });
-          pool.set(ev.payload.block, arr);
+          lastByAttempt.set(ev.payload.attempt_id || ev.payload.question_ref || `seq-${ev.seq}`, ev);
+        }
+        for (const ev of lastByAttempt.values()) {
+          // 独立性判定（SPEC §3.3 双重门槛）：服务端 assisted 标记优先；
+          // 旧事件无该字段 → mode + 提交前提示回溯（mock_assisted/mock_anchor 提问即见正文，
+          // 曾被误计独立；无法证明独立则不计独立）
+          const independent = typeof ev.payload.assisted === 'boolean'
+            ? !ev.payload.assisted
+            : (s.mode === 'mock_blind' && !ev.payload.revealed);
+          ratingSelfPool(s, independent ? indepScores : assistedScores, ev);
         }
       }
       continue;
     }
+    if (reviewStale(root, s, review)) continue; // 纠正后未重新复盘：本场 mastery 不采
     for (const q of review.questions) {
       if (!q.block_id) continue;
       if (q.needs_review) needsReviewBlocks.add(q.block_id);
@@ -120,11 +157,13 @@ export function computeStats(root, { track, round, days } = {}) {
     const hitCount = hits ? hits.size : 0;
     const eligible = realSamples.length;
     const frequency = eligible > 0 ? hitCount / eligible : null;
-    const lowSample = eligible > 0 && eligible < 5;
+    const frequencyLowSample = eligible > 0 && eligible < 5;
     const conflict = needsReviewBlocks.has(bid);
     const fm = b.frontMatter;
     const masteryRaw = masteryOf(indepScores.get(bid));
     const mastery = conflict ? null : masteryRaw;
+    const masterySamples = (indepScores.get(bid) || []).length;
+    const masteryLowSample = masterySamples > 0 && masterySamples < 5;
     const forgetting = masteryRaw === null ? null
       : (() => {
         const pool = indepScores.get(bid) || [];
@@ -142,21 +181,28 @@ export function computeStats(root, { track, round, days } = {}) {
     // relevance 在 P1 恒为 null（无 JD 关联数据），不进加权
     const wSum = parts.reduce((s, [w]) => s + w, 0);
     const priority = wSum > 0 ? parts.reduce((s, [w, v]) => s + w * v, 0) / wSum : null;
+    // Web「最值得准备」用的临时公式（SPEC §3.1）：F × (1 − M)，与 CLI priority 并存不混称。
+    // 任一轴未知 → null（不伪造 0）；冲突块本就 mastery=null。
+    const preparationPriority = frequency !== null && masteryRaw !== null && !conflict
+      ? frequency * (1 - masteryRaw)
+      : null;
     return {
       block_id: bid,
       criticality: fm.criticality || 'normal',
       pinned: !!fm.pinned,
       hits: hitCount,
       frequency,
-      low_sample: lowSample || undefined,
+      frequency_low_sample: frequencyLowSample || undefined,
       mastery,
       mastery_assisted: masteryOf(assistedScores.get(bid)),
-      mastery_samples: (indepScores.get(bid) || []).length,
+      mastery_samples: masterySamples,
+      mastery_low_sample: masteryLowSample || undefined,
       needs_review: conflict || undefined,
       relevance: null,
       risk,
       forgetting,
       priority,
+      preparation_priority: preparationPriority,
     };
   });
 
@@ -166,6 +212,7 @@ export function computeStats(root, { track, round, days } = {}) {
     generated_at: new Date().toISOString(),
     filters: { track: track || null, round: round || null, days: days || null },
     real_samples: realSamples.length,
+    stale_reviews: staleReviews.length ? staleReviews : undefined,
     note: realSamples.length === 0 ? '暂无真实面试样本：frequency/mastery 为 null，预测信号见 signals（不填补热度）' : null,
     blocks: outBlocks,
   };

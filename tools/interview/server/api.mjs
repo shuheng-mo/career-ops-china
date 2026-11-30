@@ -4,26 +4,61 @@
 // - 写操作全部走 core 的校验+原子写，server 不直接碰文件
 import http from 'node:http';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { resolveRoot } from '../core/storage.mjs';
 import { loadYamlSafe } from '../core/yaml.mjs';
 import { ValidationError } from '../core/validation.mjs';
-import { readBlocks, readBlockById, writeBlock } from '../core/blocks.mjs';
+import { readBlocks, readBlockById, writeBlock, readManifest, RevisionConflictError } from '../core/blocks.mjs';
 import { buildIndex, search } from '../retrieval/bm25.mjs';
 import { decide, autoThresholdFor } from '../retrieval/rank.mjs';
-import { runSearch } from './retrieval-service.mjs';
+import { runSearch, getRetriever } from './retrieval-service.mjs';
+import { listPatches, proposePatch, setPatchStatus, applyPatch } from '../core/patches.mjs';
 
 import { computeStats } from '../core/stats.mjs';
-import { loadBootstrap, listSeeds } from '../core/bootstrap.mjs';
+import { loadBootstrap, listSeeds, bootstrapFromCv, saveSeed } from '../core/bootstrap.mjs';
 import { createSession, getSession, listSessions, readUtterances, readQuestions, saveQuestions, saveUtterances, appendEvent, readEvents, sessionHasContent, deleteSession } from '../core/sessions.mjs';
 import { readPack } from '../packs/render.mjs';
+import { freezePack } from '../packs/render.mjs';
+import { compilePack } from '../packs/compile.mjs';
+import { gatherContext } from '../packs/context.mjs';
+import { normalizeTranscript } from '../review/normalize.mjs';
+import { segmentExport, segmentApply } from '../review/segment.mjs';
+import { alignExport, alignApply } from '../review/align.mjs';
+import { reviewPrepare, reviewApply } from '../review/rubric.mjs';
+import { findSessionByImport } from '../core/sessions.mjs';
 
 const BLIND_MODES = ['mock_blind'];
 const ANCHOR_MODES = ['mock_anchor'];
 const PRACTICE_MODES = ['mock_assisted', 'mock_anchor', 'mock_blind', 'real_record_only'];
 
 const MODE_LABEL = { mock_assisted: '完整提词', mock_anchor: '锚点', mock_blind: '盲测', real_record_only: '仅记录' };
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+// 工作区旁的 tracker md 快照（bitable 后端下是 tracker:export 产物）；缺失 → []
+function readTrackerSnapshot(root) {
+  const apps = [];
+  let md;
+  try { md = readFileSync(join(resolveRoot(root).root, '..', 'data', 'applications.md'), 'utf8'); } catch { return apps; }
+  for (const line of md.split('\n')) {
+    const mrow = line.match(/^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|/);
+    if (!mrow) continue;
+    const cell = (s) => s.trim();
+    apps.push({
+      num: Number(mrow[1]), date: cell(mrow[2]), company: cell(mrow[3]), role: cell(mrow[4]),
+      score: cell(mrow[5]), status: cell(mrow[6]), pdf: cell(mrow[7]), report: cell(mrow[8]),
+      notes: cell(mrow[9]), track: cell(mrow[10]) || null,
+    });
+  }
+  return apps;
+}
+
+// 仓库 profile 的 tracker 后端只属于仓库自己的 interview-prep/；其他工作区（测试临时 root 等）不得触达真实 tracker
+function isRepoWorkspace(root) {
+  return resolve(resolveRoot(root).root, '..') === REPO_ROOT;
+}
 
 // 公司名从 tracker md 快照取（bitable 后端也有此快照）；读不到不阻塞，标题降级为 #num
 function trackerCompanyOf(root) {
@@ -50,9 +85,19 @@ function sessionTitle(s, companyOf) {
   return `${channel}练习 · ${MODE_LABEL[s.mode] || s.mode}`;
 }
 
-// Practice 服务端内存态：question_ref → {blockId, revealed, candidateIds}（单用户本地，重启即清）
-const practiceState = new Map();
-const sessionMode = new Map();
+// Practice attempt 状态推导：从持久化事件重建（服务端权威；重启/刷新不丢）
+const attemptKeyOf = (ev) => (ev.payload && (ev.payload.attempt_id || ev.payload.question_ref)) || null;
+function attemptStateOf(events, key) {
+  const q = events.find((e) => e.type === 'question.detected' && attemptKeyOf(e) === key) || null;
+  if (!q) return null;
+  return {
+    q,
+    submitted: events.find((e) => e.type === 'answer.submitted' && attemptKeyOf(e) === key) || null,
+    hinted: events.find((e) => e.type === 'hint.requested' && attemptKeyOf(e) === key) || null,
+    revealed: events.find((e) => e.type === 'hint.revealed' && attemptKeyOf(e) === key) || null,
+    rating: events.filter((e) => e.type === 'rating.self' && attemptKeyOf(e) === key).at(-1) || null,
+  };
+}
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -106,11 +151,20 @@ export function registerCoreApi(root) {
       }
       if (mm && m === 'POST') {
         const payload = await readJsonBody(req);
-        const { frontMatter, body } = payload;
+        const { frontMatter, body, expected_revision } = payload;
         if (!frontMatter || typeof body !== 'string') return json(res, 400, { ok: false, message: '需要 {frontMatter, body}' });
         frontMatter.block_id = decodeURIComponent(mm[1]);
-        const { revision } = writeBlock(root, frontMatter, body);
-        return json(res, 200, { ok: true, revision });
+        try {
+          const { revision } = writeBlock(root, frontMatter, body, {
+            expectedRevision: expected_revision === undefined ? undefined : Number(expected_revision),
+          });
+          return json(res, 200, { ok: true, revision });
+        } catch (e) {
+          if (e instanceof RevisionConflictError) {
+            return json(res, 409, { ok: false, code: 'REVISION_CONFLICT', message: e.message, current_revision: e.actual });
+          }
+          throw e;
+        }
       }
 
       // ---------- 检索 ----------
@@ -134,7 +188,9 @@ export function registerCoreApi(root) {
       // ---------- 统计 / bootstrap / 种子 ----------
       if (path === '/api/stats' && m === 'GET') {
         const track = url.searchParams.get('track') || undefined;
-        return json(res, 200, { ok: true, ...computeStats(root, { track }) });
+        const round = url.searchParams.get('round') || undefined;
+        const days = url.searchParams.get('days');
+        return json(res, 200, { ok: true, ...computeStats(root, { track, round, days: days ? Number(days) : undefined }) });
       }
       if (path === '/api/bootstrap' && m === 'GET') {
         const st = loadBootstrap(root);
@@ -149,6 +205,42 @@ export function registerCoreApi(root) {
       }
       if (path === '/api/seeds' && m === 'GET') {
         return json(res, 200, { ok: true, seeds: listSeeds(root) });
+      }
+      if (path === '/api/bootstrap/from-cv' && m === 'POST') {
+        const body = await readJsonBody(req);
+        const cvText = String(body.cv_text || '');
+        if (cvText.trim().length < 20) return json(res, 400, { ok: false, message: 'cv_text 过短（需 ≥20 字符的简历文本）' });
+        const r = bootstrapFromCv(root, cvText, { trackIds: Array.isArray(body.tracks) && body.tracks.length ? body.tracks : undefined });
+        return json(res, 200, { ok: true, ...r });
+      }
+      if (path === '/api/knowledge/manual-block' && m === 'POST') {
+        // M2 Web 冷启动：候选人手写答案直接成块（不经 LLM 草稿；claim_kind=knowledge 不触发事实闸门）
+        const body = await readJsonBody(req);
+        const question = String(body.question || '').trim();
+        const markdown = String(body.markdown || '').trim();
+        if (!question || !markdown) return json(res, 400, { ok: false, message: '需要 {question, markdown}' });
+        const slugBase = question.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+        const suffix = randomUUID().slice(0, 6);
+        const blockId = `web.${(slugBase || 'block')}-${suffix}`;
+        const { writeBlock } = await import('../core/blocks.mjs');
+        const { revision } = writeBlock(root, {
+          schema_version: 1, block_id: blockId, revision: 1, kind: 'qa',
+          status: 'active', tracks: Array.isArray(body.tracks) && body.tracks.length ? body.tracks : ['ai-app'],
+          rounds: [], questions: [question], anchors: Array.isArray(body.anchors) ? body.anchors : [],
+          fact_refs: [], claim_kind: 'knowledge', criticality: 'normal', pinned: false,
+          source_refs: [{ artifact_id: String(body.source_label || 'web-manual'), locator: 'web' }],
+        }, markdown);
+        // 若指定 seed_id：标记 linked（与 approveDrafts 同一状态迁移）
+        if (body.seed_id) {
+          const seed = listSeeds(root).find((x) => x.seed_id === body.seed_id);
+          if (seed && seed.status !== 'linked') {
+            seed.status = 'linked';
+            seed.answer_block_id = blockId;
+            seed.revision += 1;
+            saveSeed(root, seed);
+          }
+        }
+        return json(res, 200, { ok: true, block_id: blockId, revision });
       }
 
       // ---------- packs ----------
@@ -169,7 +261,9 @@ export function registerCoreApi(root) {
         return json(res, 200, { ok: true, pack, markdown: md });
       }
 
-      // ---------- practice ----------
+      // ---------- practice（SPEC §5.1 状态机）----------
+      // started → question_open → submitted → revealed_after_submit → rated；提交前 hint_requested
+      // 不可逆转辅助；一切状态从持久化事件推导（服务端权威，重启可恢复），拒绝伪造时序。
       if (path === '/api/practice/start' && m === 'POST') {
         const body = await readJsonBody(req);
         const mode = body.mode;
@@ -177,67 +271,150 @@ export function registerCoreApi(root) {
           return json(res, 400, { ok: false, message: `mode 必须是 ${PRACTICE_MODES.join('/')}` });
         }
         const s = createSession(root, { mode, source: 'studio-practice' });
-        sessionMode.set(s.session_id, mode);
-        return json(res, 200, { ok: true, session_id: s.session_id, mode });
+        // 队列在开跑时快照进事件（本场固定；硬闸门块排除；优先级=preparation_priority）
+        let queue = [];
+        if (mode !== 'real_record_only') {
+          const stats = computeStats(root, {});
+          const needsGate = new Set(stats.blocks.filter((b) => b.needs_review).map((b) => b.block_id));
+          let pool = readBlocks(root).filter((b) => !needsGate.has(b.block_id));
+          const statBy = new Map(stats.blocks.map((b) => [b.block_id, b]));
+          const scope = body.scope || 'all';
+          if (scope === 'priority') {
+            pool = pool.filter((b) => {
+              const st = statBy.get(b.block_id);
+              return st && st.frequency != null && st.frequency >= 0.5 && st.mastery != null && st.mastery < 0.5;
+            });
+          } else if (scope === 'evaluated') {
+            pool = pool.filter((b) => statBy.get(b.block_id)?.mastery != null);
+          } else if (scope === 'random') {
+            let seed = parseInt(s.session_id.replace(/-/g, '').slice(0, 8), 16);
+            const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+            pool = pool.map((b) => ({ b, r: rnd() })).sort((x, y) => x.r - y.r).map((x) => x.b).slice(0, Math.min(5, pool.length));
+          }
+          queue = pool
+            .sort((a, b) => (statBy.get(b.block_id)?.preparation_priority ?? -1) - (statBy.get(a.block_id)?.preparation_priority ?? -1))
+            .map((b) => b.block_id);
+        }
+        appendEvent(root, s.session_id, { type: 'practice.started', payload: { mode, scope: body.scope || 'all', queue } });
+        return json(res, 200, { ok: true, session_id: s.session_id, mode, queue_total: queue.length });
+      }
+      mm = path.match(/^\/api\/practice\/([^/]+)\/next$/);
+      if (mm && m === 'POST') {
+        const sid = mm[1];
+        const sess = getSession(root, sid);
+        if (!sess) return json(res, 404, { ok: false, message: 'session 不存在' });
+        const events = readEvents(root, sid);
+        const started = events.find((e) => e.type === 'practice.started');
+        const queue = started?.payload?.queue || [];
+        const idx = events.filter((e) => e.type === 'question.detected' && e.payload?.queue_idx != null).length;
+        if (idx >= queue.length) return json(res, 200, { ok: true, queue_finished: true });
+        const blockId = queue[idx];
+        const blk = readBlockById(root, blockId);
+        if (!blk) return json(res, 500, { ok: false, message: `队列块缺失：${blockId}` });
+        const attemptId = `at-${randomUUID().slice(0, 8)}`;
+        const questionText = (blk.frontMatter.questions || [])[0] || blockId;
+        const blind = BLIND_MODES.includes(sess.mode);
+        appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: questionText, block: blockId, queue_idx: idx, blind } });
+        // 盲测：只发问题与不透明 attempt id（响应/预载/store 均无答案与锚点）
+        if (blind) {
+          return json(res, 200, { ok: true, attempt_id: attemptId, question_text: questionText, index: idx + 1, total: queue.length });
+        }
+        return json(res, 200, {
+          ok: true, attempt_id: attemptId, question_text: questionText, index: idx + 1, total: queue.length,
+          block: { block_id: blk.block_id, frontMatter: blk.frontMatter, body: blk.body },
+        });
       }
       mm = path.match(/^\/api\/practice\/([^/]+)\/question$/);
       if (mm && m === 'POST') {
         const sid = mm[1];
         const sess = getSession(root, sid);
         if (!sess) return json(res, 404, { ok: false, message: 'session 不存在' });
-        const mode = sessionMode.get(sid) || sess.mode;
+        const mode = sess.mode;
         const body = await readJsonBody(req);
         const q = String(body.text || '').trim();
         if (!q) return json(res, 400, { ok: false, message: '缺少 text' });
+        const attemptId = `at-${randomUUID().slice(0, 8)}`;
         if (mode === 'real_record_only') {
-          // 真实记录模式：不检索不定位，仅登记
-          const ref = `pq-${randomUUID().slice(0, 8)}`;
-          appendEvent(root, sid, { type: 'question.detected', payload: { question_ref: ref, record_only: true } });
-          return json(res, 200, { ok: true, question_ref: ref, record_only: true });
+          appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: q, record_only: true } });
+          return json(res, 200, { ok: true, attempt_id: attemptId, record_only: true });
         }
         const { results, threshold, mode: retrievalMode } = await runSearch(root, q, { topK: 5 });
         const decision = decide(q, results, { autoThreshold: threshold, mode: retrievalMode });
-        const questionRef = `pq-${randomUUID().slice(0, 8)}`;
         const top = results[0];
         if (BLIND_MODES.includes(mode)) {
-          // 盲测：不泄漏命中与否/块信息；服务端记住，reveal 才给
-          practiceState.set(`${sid}:${questionRef}`, { blockId: decision === 'hit' ? top.blockId : null, decision, revealed: false, topBlockId: top?.blockId || null });
-          appendEvent(root, sid, { type: 'question.detected', payload: { question_ref: questionRef, mode, blind: true } });
-          return json(res, 200, { ok: true, question_ref: questionRef, blind: true });
+          appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: q, mode, blind: true, decision, block: decision === 'hit' ? top.blockId : null, candidates: results.map((r) => r.blockId) } });
+          return json(res, 200, { ok: true, attempt_id: attemptId, blind: true });
         }
         if (decision === 'hit' && top) {
-          practiceState.set(`${sid}:${questionRef}`, { blockId: top.blockId, decision, revealed: false });
-          appendEvent(root, sid, { type: 'question.detected', payload: { question_ref: questionRef, block: top.blockId } });
+          appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: q, decision, block: top.blockId } });
           const blk = readBlockById(root, top.blockId);
           if (ANCHOR_MODES.includes(mode)) {
-            return json(res, 200, { ok: true, question_ref: questionRef, decision, block: { block_id: blk.block_id, anchors: blk.frontMatter.anchors, questions: blk.frontMatter.questions } });
+            return json(res, 200, { ok: true, attempt_id: attemptId, decision, block: { block_id: blk.block_id, anchors: blk.frontMatter.anchors, questions: blk.frontMatter.questions } });
           }
-          return json(res, 200, { ok: true, question_ref: questionRef, decision, block: { block_id: blk.block_id, frontMatter: blk.frontMatter, body: blk.body } });
+          return json(res, 200, { ok: true, attempt_id: attemptId, decision, block: { block_id: blk.block_id, frontMatter: blk.frontMatter, body: blk.body } });
         }
         if (decision === 'candidates') {
-          practiceState.set(`${sid}:${questionRef}`, { blockId: null, decision, revealed: false, candidateIds: results.map((r) => r.blockId) });
-          appendEvent(root, sid, { type: 'question.detected', payload: { question_ref: questionRef, candidates: results.map((r) => r.blockId) } });
-          return json(res, 200, { ok: true, question_ref: questionRef, decision, candidates: results.map((r) => ({ blockId: r.blockId, score: r.score })) });
+          appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: q, decision, candidates: results.map((r) => r.blockId) } });
+          return json(res, 200, { ok: true, attempt_id: attemptId, decision, candidates: results.map((r) => ({ blockId: r.blockId, score: r.score })) });
         }
-        return json(res, 200, { ok: true, question_ref: questionRef, decision: 'unknown' });
+        appendEvent(root, sid, { type: 'question.detected', payload: { attempt_id: attemptId, question_text: q, decision: 'unknown' } });
+        return json(res, 200, { ok: true, attempt_id: attemptId, decision: 'unknown' });
+      }
+      mm = path.match(/^\/api\/practice\/([^/]+)\/submit$/);
+      if (mm && m === 'POST') {
+        const sid = mm[1];
+        const body = await readJsonBody(req);
+        const key = body.attempt_id || body.question_ref;
+        const events = readEvents(root, sid);
+        const st = attemptStateOf(events, key);
+        if (!st) return json(res, 404, { ok: false, message: `attempt 不存在：${key}` });
+        if (st.submitted) return json(res, 409, { ok: false, message: '该题已提交（幂等拒绝重复提交）' });
+        const answer = String(body.answer ?? '');
+        appendEvent(root, sid, { type: 'answer.submitted', payload: { attempt_id: st.q.payload.attempt_id, answer } });
+        // 提交后解锁参考（SPEC §5.1：提交成功后才揭示；此前看到提示已是辅助）
+        const blkId = st.q.payload.block;
+        const blk = blkId ? readBlockById(root, blkId) : null;
+        return json(res, 200, {
+          ok: true,
+          block: blk ? { block_id: blk.block_id, frontMatter: blk.frontMatter, body: blk.body } : null,
+          candidates: st.q.payload.candidates || null,
+        });
+      }
+      mm = path.match(/^\/api\/practice\/([^/]+)\/hint$/);
+      if (mm && m === 'POST') {
+        const sid = mm[1];
+        const body = await readJsonBody(req);
+        const key = body.attempt_id || body.question_ref;
+        const events = readEvents(root, sid);
+        const st = attemptStateOf(events, key);
+        if (!st) return json(res, 404, { ok: false, message: `attempt 不存在：${key}` });
+        if (st.submitted) return json(res, 409, { ok: false, message: '已提交：无需提示，直接查看参考（揭示不影响独立性）' });
+        if (!st.hinted) {
+          // 不可逆：本题自此为辅助（不计独立样本），即便从未真正看过锚点也如实标注
+          appendEvent(root, sid, { type: 'hint.requested', payload: { attempt_id: st.q.payload.attempt_id } });
+        }
+        const blkId = st.q.payload.block;
+        const blk = blkId ? readBlockById(root, blkId) : null;
+        return json(res, 200, { ok: true, assisted: true, block_id: blkId, anchors: blk?.frontMatter?.anchors || [] });
       }
       mm = path.match(/^\/api\/practice\/([^/]+)\/reveal$/);
       if (mm && m === 'POST') {
         const sid = mm[1];
         const body = await readJsonBody(req);
-        const ref = body.question_ref;
-        const state = practiceState.get(`${sid}:${ref}`);
-        if (!state) return json(res, 404, { ok: false, message: 'question_ref 不存在（或 server 重启后内存态已清）' });
-        if (!state.revealed) {
-          state.revealed = true;
-          appendEvent(root, sid, { type: 'hint.revealed', payload: { question_ref: ref, block: state.blockId || state.topBlockId || null } });
+        const key = body.attempt_id || body.question_ref;
+        const events = readEvents(root, sid);
+        const st = attemptStateOf(events, key);
+        if (!st) return json(res, 404, { ok: false, message: `attempt 不存在：${key}` });
+        if (!st.submitted) return json(res, 409, { ok: false, message: '尚未提交：提交前不能揭示（如需定位提示，用 hint——本题将如实转为辅助）' });
+        if (!st.revealed) {
+          appendEvent(root, sid, { type: 'hint.revealed', payload: { attempt_id: st.q.payload.attempt_id, block: st.q.payload.block || null } });
         }
-        const blkId = state.blockId || state.topBlockId;
+        const blkId = st.q.payload.block;
         const blk = blkId ? readBlockById(root, blkId) : null;
         return json(res, 200, {
           ok: true, revealed: true,
           block: blk ? { block_id: blk.block_id, frontMatter: blk.frontMatter, body: blk.body } : null,
-          candidates: state.candidateIds || null,
+          candidates: st.q.payload.candidates || null,
         });
       }
       mm = path.match(/^\/api\/practice\/([^/]+)\/rate$/);
@@ -248,14 +425,49 @@ export function registerCoreApi(root) {
         if (!Number.isInteger(score) || score < 0 || score > 4) {
           return json(res, 400, { ok: false, message: 'score 必须是 0-4 整数' });
         }
-        const ref = body.question_ref;
-        const state = practiceState.get(`${sid}:${ref}`);
-        if (!state) return json(res, 404, { ok: false, message: `question_ref 不存在：${ref}` });
-        // revealed 以服务端揭示状态为准（spec §8：提示揭示是服务端保证，不信前端自报）
-        const revealed = state.revealed;
-        state.blockId = state.blockId || state.topBlockId || null;
-        appendEvent(root, sid, { type: 'rating.self', payload: { question_ref: ref, score, revealed, block: state.blockId } });
-        return json(res, 200, { ok: true });
+        const key = body.attempt_id || body.question_ref;
+        const sess = getSession(root, sid);
+        const events = readEvents(root, sid);
+        const st = attemptStateOf(events, key);
+        if (!st) return json(res, 404, { ok: false, message: `attempt 不存在：${key}` });
+        if (!st.submitted) return json(res, 400, { ok: false, message: '未提交不能评分（先 submit）' });
+        // 独立性由服务端从事件时序判定：辅助模式或提交前请求过提示 → 辅助（不信前端自报）
+        const assisted = !BLIND_MODES.includes(sess.mode) || !!st.hinted;
+        appendEvent(root, sid, {
+          type: 'rating.self',
+          payload: { attempt_id: st.q.payload.attempt_id, score, assisted, block: st.q.payload.block || null, replaces: st.rating ? st.rating.event_id : undefined },
+        });
+        return json(res, 200, { ok: true, assisted });
+      }
+      mm = path.match(/^\/api\/practice\/([^/]+)\/state$/);
+      if (mm && m === 'GET') {
+        const sid = mm[1];
+        const sess = getSession(root, sid);
+        if (!sess) return json(res, 404, { ok: false, message: 'session 不存在' });
+        const events = readEvents(root, sid);
+        const started = events.find((e) => e.type === 'practice.started');
+        const attempts = [];
+        for (const e of events) {
+          if (e.type !== 'question.detected' || !e.payload?.attempt_id) continue;
+          const st = attemptStateOf(events, e.payload.attempt_id);
+          attempts.push({
+            attempt_id: e.payload.attempt_id,
+            question_text: e.payload.question_text || null,
+            queue_idx: e.payload.queue_idx ?? null,
+            blind: !!e.payload.blind,
+            submitted: !!st.submitted,
+            hinted: !!st.hinted,
+            rated: !!st.rating,
+            score: st.rating?.payload?.score ?? null,
+            assisted: st.rating?.payload?.assisted ?? (!!st.hinted || !BLIND_MODES.includes(sess.mode)),
+          });
+        }
+        return json(res, 200, {
+          ok: true, mode: sess.mode,
+          queue: started?.payload?.queue || [],
+          attempts,
+          finished: events.some((e) => e.type === 'session.finished'),
+        });
       }
       mm = path.match(/^\/api\/practice\/([^/]+)\/finish$/);
       if (mm && m === 'POST') {
@@ -269,6 +481,172 @@ export function registerCoreApi(root) {
         }
         appendEvent(root, sid, { type: 'session.finished', payload: {} });
         return json(res, 200, { ok: true });
+      }
+
+      // ---------- M3：转录导入 / 复盘任务包 / NQ 决策 / pack 构建 ----------
+      const ROUND_WHITELIST = ['一面', '二面', '三面', 'HR面', '终面', '笔试'];
+      if (path === '/api/transcript/import' && m === 'POST') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '');
+        if (text.trim().length < 10) return json(res, 400, { ok: false, message: 'text 过短（需 ≥10 字符的转录文本）' });
+        const round = body.round || null;
+        if (round && !ROUND_WHITELIST.includes(round)) {
+          return json(res, 400, { ok: false, message: `round 必须是 ${ROUND_WHITELIST.join(' / ')}` });
+        }
+        const applicationNum = Number.isInteger(body.application_num) ? body.application_num : null;
+        const existing = findSessionByImport(root, { sourceText: text, applicationNum, round });
+        if (existing) {
+          return json(res, 200, { ok: true, session_id: existing, reused: true, message: '同 hash+申请+轮次已导入过，复用 session（不重复计数）' });
+        }
+        let utterances;
+        try {
+          utterances = normalizeTranscript(text, String(body.format || 'md'));
+        } catch (e) {
+          return json(res, 400, { ok: false, message: `转录解析失败：${e.message}` });
+        }
+        const session = createSession(root, { mode: 'historical_import', source: 'web-import', applicationNum, round, sourceText: text });
+        saveUtterances(root, session.session_id, utterances);
+        return json(res, 200, { ok: true, session_id: session.session_id, utterances: utterances.length, reused: false });
+      }
+      mm = path.match(/^\/api\/sessions\/([^/]+)\/(segment|align|review)-(task|apply)$/);
+      if (mm) {
+        const sid = mm[1];
+        const stage = mm[2];
+        const act = mm[3];
+        if (!getSession(root, sid)) return json(res, 404, { ok: false, message: 'session 不存在' });
+        try {
+          if (stage === 'segment' && act === 'task') return json(res, 200, { ok: true, ...segmentExport(root, sid) });
+          if (stage === 'segment' && act === 'apply') {
+            const body = await readJsonBody(req);
+            return json(res, 200, { ok: true, ...segmentApply(root, sid, body) });
+          }
+          if (stage === 'align' && act === 'task') return json(res, 200, { ok: true, ...alignExport(root, sid) });
+          if (stage === 'align' && act === 'apply') {
+            const body = await readJsonBody(req);
+            return json(res, 200, { ok: true, ...alignApply(root, sid, body) });
+          }
+          if (stage === 'review' && act === 'task') return json(res, 200, { ok: true, ...reviewPrepare(root, sid) });
+          if (stage === 'review' && act === 'apply') {
+            const body = await readJsonBody(req);
+            return json(res, 200, { ok: true, ...reviewApply(root, sid, body) });
+          }
+        } catch (e) {
+          if (e instanceof ValidationError) return json(res, 400, { ok: false, message: e.message });
+          throw e;
+        }
+      }
+      if (path === '/api/packs/build' && m === 'POST') {
+        const body = await readJsonBody(req);
+        const applicationNum = Number(body.application_num);
+        if (!Number.isInteger(applicationNum)) return json(res, 400, { ok: false, message: 'application_num 必须是整数' });
+        const round = body.round && ROUND_WHITELIST.includes(body.round) ? body.round : null;
+        let trackerRows;
+        if (isRepoWorkspace(root)) {
+          try {
+            const { listApplications } = await import('../../tracker-backend.mjs');
+            trackerRows = await listApplications();
+          } catch (e) {
+            return json(res, 400, { ok: false, message: `tracker 读取失败（${e.message}）——md 后端需 data/applications.md；bitable 后端需 lark 凭证可用` });
+          }
+        } else {
+          trackerRows = readTrackerSnapshot(root);
+          if (!trackerRows.length) return json(res, 400, { ok: false, message: '该工作区旁没有 data/applications.md 快照（非仓库工作区只读本地快照，不触达仓库 tracker）' });
+        }
+        try {
+          const pack = compilePack(root, gatherContext(root, {
+            applicationNum, round, trackerRows,
+            reportsDir: join(resolveRoot(root).root, '..', 'reports'),
+            cvFile: join(resolveRoot(root).root, '..', 'cv.md'),
+          }), { prepMinutes: Number.isInteger(body.minutes) ? body.minutes : 60 });
+          return json(res, 200, { ok: true, pack });
+        } catch (e) {
+          if (e instanceof ValidationError) return json(res, 400, { ok: false, message: e.message });
+          throw e;
+        }
+      }
+      mm = path.match(/^\/api\/packs\/([^/]+)\/freeze$/);
+      if (mm && m === 'POST') {
+        try {
+          const r = freezePack(root, mm[1]);
+          return json(res, 200, { ok: true, ...r });
+        } catch (e) {
+          if (e instanceof ValidationError) return json(res, 400, { ok: false, message: e.message });
+          throw e;
+        }
+      }
+      if (path === '/api/applications' && m === 'GET') {
+        // md 快照只读（bitable 后端下滞后于最近一次 tracker:export，如实标注）；轮次读本地 jsonl
+        const apps = readTrackerSnapshot(root);
+        const rounds = [];
+        try {
+          const jl = readFileSync(join(root, '..', 'data', 'interviews.jsonl'), 'utf8');
+          for (const line of jl.split('\n')) {
+            if (!line.trim()) continue;
+            try { rounds.push(JSON.parse(line)); } catch { /* 跳过坏行 */ }
+          }
+        } catch { /* 无 jsonl → 空列表 */ }
+        return json(res, 200, {
+          ok: true,
+          applications: apps,
+          rounds,
+          snapshot_note: apps.length
+            ? 'tracker md 快照（bitable 后端下为最近一次导出，非实时）'
+            : '未找到 tracker md 快照（data/applications.md）—— Interviews 页为空属预期',
+        });
+      }
+      if (path === '/api/patches' && m === 'GET') {
+        return json(res, 200, { ok: true, patches: listPatches(root) });
+      }
+      if (path === '/api/patches' && m === 'POST') {
+        const body = await readJsonBody(req);
+        const patch = proposePatch(root, body);
+        return json(res, 200, { ok: true, patch_id: patch.patch_id, status: patch.status });
+      }
+      mm = path.match(/^\/api\/patches\/([^/]+)\/(approve|reject|apply)$/);
+      if (mm && m === 'POST') {
+        try {
+          if (mm[2] === 'apply') {
+            const r = applyPatch(root, mm[1]);
+            return json(res, 200, { ok: true, ...r });
+          }
+          const patch = setPatchStatus(root, mm[1], mm[2]);
+          return json(res, 200, { ok: true, patch_id: patch.patch_id, status: patch.status });
+        } catch (e) {
+          if (e instanceof ValidationError) return json(res, 409, { ok: false, message: e.message });
+          throw e;
+        }
+      }
+      mm = path.match(/^\/api\/blocks\/([^/]+)\/versions$/);
+      if (mm && m === 'GET') {
+        const blockId = decodeURIComponent(mm[1]);
+        const blk = readBlockById(root, blockId);
+        if (!blk) return json(res, 404, { ok: false, message: '块不存在' });
+        const entry = readManifest(root).blocks[blockId] || [];
+        const { paths } = resolveRoot(root);
+        return json(res, 200, {
+          ok: true,
+          block_id: blockId,
+          current_revision: blk.frontMatter.revision,
+          versions: entry.map((v) => ({ ...v, has_snapshot: existsSync(join(paths.versionsDir, 'snapshots', blockId, `rev-${v.revision}.md`)) })),
+        });
+      }
+      mm = path.match(/^\/api\/blocks\/([^/]+)\/versions\/(\d+)$/);
+      if (mm && m === 'GET') {
+        const blockId = decodeURIComponent(mm[1]);
+        const { paths } = resolveRoot(root);
+        const snapFile = join(paths.versionsDir, 'snapshots', blockId, `rev-${Number(mm[2])}.md`);
+        if (!existsSync(snapFile)) {
+          return json(res, 404, { ok: false, message: `rev ${mm[2]} 无正文快照（快照自 M2 起保存，更早历史不补造）` });
+        }
+        return json(res, 200, { ok: true, block_id: blockId, revision: Number(mm[2]), content: readFileSync(snapFile, 'utf8') });
+      }
+      if (path === '/api/server-info' && m === 'GET') {
+        const r = getRetriever();
+        return json(res, 200, {
+          ok: true,
+          retrieval: { mode: r.mode, detail: r.detail, last_error: r.lastError || null },
+          generated_at: new Date().toISOString(),
+        });
       }
 
       // ---------- replay ----------
@@ -301,12 +679,20 @@ export function registerCoreApi(root) {
         const { paths } = resolveRoot(root);
         const reviewFile = join(paths.reviewsDir, sess.session_id, 'review.json');
         const review = existsSync(reviewFile) ? JSON.parse(readFileSync(reviewFile, 'utf8')) : null;
+        const rawEvents = readEvents(root, sess.session_id);
+        // 盲测进行中（未 finish）：question.detected 的 payload 剥离 block/candidates（SPEC §5.1 盲测不泄漏）
+        const finished = rawEvents.some((e) => e.type === 'session.finished');
+        const events = !finished && BLIND_MODES.includes(sess.mode)
+          ? rawEvents.map((e) => e.type === 'question.detected' && e.payload?.blind
+            ? { type: e.type, seq: e.seq, at: e.at, payload: { attempt_id: e.payload.attempt_id, question_text: e.payload.question_text, blind: true, queue_idx: e.payload.queue_idx } }
+            : { type: e.type, seq: e.seq, at: e.at, payload: e.payload })
+          : rawEvents.map((e) => ({ type: e.type, seq: e.seq, at: e.at, payload: e.payload }));
         return json(res, 200, {
           ok: true, session: sess,
           utterances: readUtterances(root, sess.session_id),
           questions: readQuestions(root, sess.session_id),
           review,
-          events: readEvents(root, sess.session_id).map((e) => ({ type: e.type, seq: e.seq, at: e.at, payload: e.payload })),
+          events,
         });
       }
       mm = path.match(/^\/api\/sessions\/([^/]+)\/correct$/);

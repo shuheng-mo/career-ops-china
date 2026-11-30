@@ -112,3 +112,21 @@ cv-evolve/
 
 # 第三方候选人的简历项目（含他人 PII），只作方法论参考，不进公开仓库
 resume-evolver/
+
+# interview-studio 设计交付物（.pen 源文件 + 导出图 + 设计文档，本地设计工作区）
+design/
+
+# interview-studio 前端构建产物与测试输出（源码入库，产物可重建）
+apps/interview-studio/dist/
+apps/interview-studio/test-results/
+apps/interview-studio/playwright-report/
+apps/interview-studio/tsconfig.tsbuildinfo
+
+# interview-prep 真实工作区的手动备份（含个人求职数据）
+interview-prep.bak*/
+
+# 仓库根误跑 playwright 的输出
+/test-results/
+
+# interview-studio Pencil 设计源（与 design/ 同属本地设计工作区）
+interview-studio.pen

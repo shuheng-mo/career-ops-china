@@ -122,18 +122,31 @@ test('[S3.6] 首访 query token 种 cookie；子资源凭 cookie 加载（浏览
     assert.match(setCookie[0], /HttpOnly/i);
     assert.match(setCookie[0], /SameSite=Strict/i);
     // 2. 子资源（script/link 标签不带 query token）凭 cookie → 200
+    //    M1 起静态目录是 Vite 构建产物 dist：从 index.html 解析真实引用的资源逐一验证
+    const { existsSync, readFileSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const distDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'interview-studio', 'dist');
+    if (!existsSync(join(distDir, 'index.html'))) {
+      t.skip('前端未构建：npm --prefix apps/interview-studio install && npm run interview:studio:build');
+      return;
+    }
     const cookie = setCookie[0].split(';')[0];
-    const js = await fetchWithClose(`${base}/app.js`, { headers: { Cookie: cookie } });
-    assert.equal(js.status, 200, 'app.js 凭 cookie 应可加载');
-    assert.match(js.headers['content-type'] || '', /javascript/);
-    const css = await fetchWithClose(`${base}/style.css`, { headers: { Cookie: cookie } });
-    assert.equal(css.status, 200, 'style.css 凭 cookie 应可加载');
+    const refs = [...html.text.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(refs.length >= 2, 'index 应引用 js + css');
+    for (const ref of refs) {
+      const r = await fetchWithClose(`${base}${ref}`, { headers: { Cookie: cookie } });
+      assert.equal(r.status, 200, `${ref} 凭 cookie 应可加载`);
+    }
+    const jsRef = refs.find((r) => r.endsWith('.js'));
+    const jsProbe = await fetchWithClose(`${base}${jsRef}`, { headers: { Cookie: cookie } });
+    assert.match(jsProbe.headers['content-type'] || '', /javascript/);
     const worklet = await fetchWithClose(`${base}/worklet.js`, { headers: { Cookie: cookie } });
     assert.equal(worklet.status, 200, 'worklet.js 凭 cookie 应可加载');
     // 3. 错 cookie / 无凭据仍 401（子资源不公开豁免）
-    const bad = await fetchWithClose(`${base}/app.js`, { headers: { Cookie: 'studio-token=wrong' } });
+    const bad = await fetchWithClose(`${base}${jsRef}`, { headers: { Cookie: 'studio-token=wrong' } });
     assert.equal(bad.status, 401);
-    const none = await fetchWithClose(`${base}/app.js`);
+    const none = await fetchWithClose(`${base}${jsRef}`);
     assert.equal(none.status, 401);
   });
 });

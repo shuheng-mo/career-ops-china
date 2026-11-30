@@ -147,8 +147,8 @@ test('[I5] started 后 bufferedAmount 超限 → 丢帧 + gap', async () => {
   assert.ok(events.some((e) => e.type === 'gap'), '超限应发 gap');
 });
 
-test('[I8] 语音启动前有云连接披露确认（app.js 含确认文案）', async () => {
-  const app = readFileSync(join(HERE, '..', '..', '..', 'apps', 'interview-studio', 'app.js'), 'utf8');
+test('[I8] 语音启动前有云连接披露确认（语音 UI 现居 legacy/，M4 移入 React 时随迁）', async () => {
+  const app = readFileSync(join(HERE, '..', '..', '..', 'apps', 'interview-studio', 'legacy', 'app.js'), 'utf8');
   assert.match(app, /按量计费|费用|数据去向/);
   assert.match(app, /confirm\(/);
 });

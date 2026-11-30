@@ -1,0 +1,179 @@
+{
+  "$meta": {
+    "synthetic": true,
+    "note": "虚构演示数据，仅用于 Knowledge 页三套视觉方案原型。不使用真实候选人、公司、薪资、面试转录或飞书数据。所有截图/原型需标注「演示数据」。",
+    "source": "Interview-Studio-Design-Brief-v1.0.md §6",
+    "created": "2026-11-27",
+    "canvas": { "width": 1440, "height": 900 },
+    "eligible_real_interviews": 7,
+    "counts": {
+      "knowledge_blocks": 9,
+      "priority_breakthrough_quadrant_50pct": 2,
+      "pending_evaluation": 2,
+      "pending_fact_check_within_pending": 1,
+      "new_questions_pending_confirm": 2,
+      "note": "2 条待确认新问题另计，不属于 9 个知识块。不添加无数据支撑的总分或趋势。"
+    },
+    "integration_gaps": [
+      "Track 筛选：现有实现没有按 Track 计算统计分母的真实逻辑；原型中该筛选控件渲染为禁用态（标注「待接入」），接入前必须修正统计或暂禁。",
+      "relevance 当前可能为 null；frequency/mastery 在无适用样本时为 null，不参与双轴散点绘制，不算作 0 分。",
+      "low_sample：独立合格样本 < 5 时标记（q01/q03/q05/q06/q07）。真实频率分母 = 筛选范围内适用的合格真实面试场次（本 fixture 为 7 场），不是问题总数。"
+    ]
+  },
+  "blocks": [
+    { "id": "q01", "title": "Agent 评测体系", "project": "Atlas 数据 Agent", "k": 6, "n": 7, "frequency_pct": 85.7, "mastery_pct": 32, "independent_samples": 4, "low_sample": true, "status": "选中 · 回答需打磨", "quadrant": "优先突破" },
+    { "id": "q02", "title": "权限与安全", "project": "Atlas 数据 Agent", "k": 6, "n": 7, "frequency_pct": 85.7, "mastery_pct": 81, "independent_samples": 5, "low_sample": false, "status": "已准备", "quadrant": "保持熟练" },
+    { "id": "q03", "title": "项目架构取舍", "project": "Atlas 数据 Agent", "k": 5, "n": 7, "frequency_pct": 71.4, "mastery_pct": 44, "independent_samples": 3, "low_sample": true, "status": "回答需打磨", "quadrant": "优先突破" },
+    { "id": "q04", "title": "职业动机", "project": "通用", "k": 4, "n": 7, "frequency_pct": 57.1, "mastery_pct": 89, "independent_samples": 5, "low_sample": false, "status": "已准备", "quadrant": "保持熟练" },
+    { "id": "q05", "title": "LoRA 微调", "project": "模型工程", "k": 1, "n": 7, "frequency_pct": 14.3, "mastery_pct": 35, "independent_samples": 2, "low_sample": true, "status": "按需补充", "quadrant": "按需补充" },
+    { "id": "q06", "title": "混合检索", "project": "Atlas 数据 Agent", "k": 4, "n": 7, "frequency_pct": 57.1, "mastery_pct": 72, "independent_samples": 4, "low_sample": true, "status": "已准备", "quadrant": "保持熟练" },
+    { "id": "q07", "title": "图表生成", "project": "Atlas 数据 Agent", "k": 1, "n": 7, "frequency_pct": 14.3, "mastery_pct": 76, "independent_samples": 3, "low_sample": true, "status": "低频维护", "quadrant": "低频维护" },
+    { "id": "q08", "title": "并发与限流", "project": "Atlas 数据 Agent", "k": 0, "n": 7, "frequency_pct": 0, "mastery_pct": null, "independent_samples": 0, "status": "待独立练习（未评估）", "quadrant": null, "note": "mastery=null，不进入双轴散点，置于待评估队列" },
+    { "id": "q09", "title": "SQL 自修正", "project": "Atlas 数据 Agent", "k": 3, "n": 7, "frequency_pct": 42.9, "mastery_pct": null, "independent_samples": 0, "status": "事实待核验（未评估）", "quadrant": null, "note": "mastery=null；已知单项信息：3/7 场被问到。事实冲突 needs_review 为独立状态，优先核验，不算 0 分" }
+  ],
+  "quadrant_labels": {
+    "top_left": "优先突破",
+    "top_right": "保持熟练",
+    "bottom_left": "按需补充",
+    "bottom_right": "低频维护",
+    "note": "50% 分隔为初始设计示意，不代表已验证的统计阈值。低频不等于该删除；核心经历或高风险事实不因低频自动归档。"
+  },
+  "axes": {
+    "x": { "label": "独立回答掌握度", "unit": "%", "direction": "右方更熟练" },
+    "y": { "label": "真实面试提问频率", "unit": "%", "direction": "上方更高频", "note": "只含真实面试统计，不混入 JD 预测、模拟练习频率" }
+  },
+  "selected_block": "q01",
+  "selected_detail": {
+    "title": "Agent 评测体系",
+    "project": "Atlas 数据 Agent",
+    "question": "你如何证明 Agent 的实际效果是可靠的？",
+    "anchors": ["评测集", "评价指标", "失败归因", "实验边界"],
+    "reference_answer": "我会先解释评测数据如何构建，再区分执行正确性与语义正确性，最后分析失败类型及实验结果的适用边界。对于没有验证的能力，我会明确说明它仍需要测试，而不会把设计方案说成已经实现的结果。",
+    "follow_ups": ["评测集如何避免数据泄漏？", "失败样本如何分类？"],
+    "record": { "asked": "6/7 场被问到", "mastery": "32%", "samples": 4, "recent_feedback": "遗漏评测集口径及实验边界", "version": "v2" },
+    "actions": { "primary": "开始练习", "secondary": "编辑回答", "text_links": ["查看实战记录", "版本历史"] }
+  },
+  "coldstart": {
+    "condition": "没有真实面试、没有独立练习；已有 CV 种子但未完成答案",
+    "primary_action": "从简历建立面试知识库",
+    "secondary_actions": ["导入已有逐字稿", "跳过，先看看界面"],
+    "seed_list": [
+      { "title": "项目架构取舍", "project": "Atlas 数据 Agent", "status": "待答题" },
+      { "title": "权限与安全", "project": "Atlas 数据 Agent", "status": "待答题" },
+      { "title": "职业动机", "project": "通用", "status": "待答题" },
+      { "title": "Agent 评测体系", "project": "Atlas 数据 Agent", "status": "待深挖" },
+      { "title": "LoRA 微调", "project": "模型工程", "status": "待答题" }
+    ],
+    "rules": ["不出现虚构统计或空白大图", "可切换至「JD 需求（预测）」矩阵（明确更换纵轴与数据来源）", "无独立掌握度时不伪造横轴，改显示待准备列表"]
+  },
+  "topbar": {
+    "search_placeholder": "搜索问题、项目或关键词",
+    "time_range_default": "近 180 天",
+    "track_filter": { "state": "disabled", "reason": "待接入：尚无按 Track 计算的真实统计分母" },
+    "view_toggle": ["矩阵", "列表"],
+    "new_questions_badge": { "count": 2, "label": "2 条新问题待确认", "links_to": "复盘 · 发现队列" }
+  },
+  "pages": {
+    "$meta": {
+      "version": "1.1",
+      "note": "Round 3 跨页叙事扩展（Overview/Interviews/Practice/Replay）。§6 知识块数据不变；本段公司与面试场次与 eligible_real_interviews=7 严格对齐。同样全部虚构，画板需带「演示数据」标注。",
+      "sessions_legend": "S1 星桥一面 11-12 · S2 星桥二面 11-20 · S3 澜山一面 10-28 · S4 澜山二面 11-05 · S5 云枢一面 10-16 · S6 白鹭一面 10-09 · S7 白鹭HR面 10-15"
+    },
+    "candidate": { "name": "陈默", "note": "虚构候选人；项目 Atlas 数据 Agent / 模型工程 与 §6 一致" },
+    "applications": [
+      {
+        "num": 337, "company": "星桥智能", "role": "AI 应用工程师（Agent 方向）", "location": "北京", "status": "进行中",
+        "jd_highlights": ["Agent 端到端落地与效果验证", "RAG 混合检索与知识库工程", "评测体系建设与可观测", "数据敏感行业经验优先"],
+        "cv_snapshot": { "file": "cv-星桥-agent-v3-20261110.md", "readonly": "只读快照；不自动反向修改 CV" },
+        "rounds": [
+          { "round": "一面 · 技术", "date": "2026-11-12", "result": "通过", "transcript": false },
+          { "round": "二面 · 业务+技术", "date": "2026-11-20", "result": "通过", "transcript": "S2 · 42 段 · 已复盘" },
+          { "round": "终面", "date": "2026-12-02 14:00", "result": "待面试", "transcript": false, "note": "下一场 · 还有 5 天" }
+        ],
+        "pack": { "id": "pack-337-final", "built_at": "2026-11-28 06:00", "frozen": false, "coverage": "9/9 块 · 已过 6", "hard_gate": "q09 SQL 自修正（事实待核验）进硬闸门段", "source": "评估报告 #337 Block C · freshness 3 天" }
+      },
+      { "num": 312, "company": "澜山数据", "role": "大模型平台工程师", "location": "上海", "status": "已结束",
+        "rounds": [
+          { "round": "一面 · 技术", "date": "2026-10-28", "result": "通过", "transcript": "S3 · 有转录 · 已复盘" },
+          { "round": "二面 · 技术", "date": "2026-11-05", "result": "未通过", "transcript": false, "feedback": "Agent 效果论证缺少评测口径与实验边界（q01 反馈来源）" }
+        ]
+      },
+      { "num": 298, "company": "云枢科技", "role": "数据 Agent 工程师", "location": "远程", "status": "已结束",
+        "rounds": [{ "round": "一面 · 技术", "date": "2026-10-16", "result": "通过后流程终止", "transcript": false }] },
+      { "num": 281, "company": "白鹭银行金科部", "role": "AI 数据平台工程师", "location": "北京", "status": "已结束",
+        "rounds": [
+          { "round": "一面 · 技术", "date": "2026-10-09", "result": "通过", "transcript": false },
+          { "round": "HR 面", "date": "2026-10-15", "result": "流程终止", "transcript": false }
+        ] }
+    ],
+    "asked_matrix": {
+      "q01": ["S1", "S2", "S3", "S4", "S5", "S6"],
+      "q02": ["S1", "S2", "S3", "S5", "S6", "S7"],
+      "q03": ["S1", "S2", "S3", "S4", "S6"],
+      "q04": ["S1", "S3", "S6", "S7"],
+      "q05": ["S4"],
+      "q06": ["S2", "S4", "S5", "S6"],
+      "q07": ["S3"],
+      "q08": [],
+      "q09": ["S2", "S3", "S4"]
+    },
+    "transcript_S2_starbridge_2nd": {
+      "title": "星桥智能 · 二面 · 业务+技术 · 2026-11-20 14:00",
+      "segments": [
+        { "t": "14:02", "role": "interviewer", "text": "先聊聊你在 Atlas 数据 Agent 里负责的部分，架构上做了哪些取舍？", "align": "q03 · 已确认" },
+        { "t": "14:05", "role": "candidate", "text": "（回答摘录）存储层选了……权衡了刷新频率与一致性……" },
+        { "t": "14:11", "role": "interviewer", "text": "你怎么证明 Agent 的实际效果是可靠的？", "align": "q01 · 已确认", "selected": true },
+        { "t": "14:14", "role": "candidate", "text": "（回答摘录）我们建了评测集，分执行正确性和语义正确性……口径当时说得不够清楚" },
+        { "t": "14:16", "role": "interviewer", "text": "评测集具体怎么构建的？怎么避免数据泄漏？", "align": "待确认 → 新问题 NQ-1" },
+        { "t": "14:19", "role": "candidate", "text": "（回答摘录）这块答得含糊，只讲了划分比例，没讲泄漏防护" },
+        { "t": "14:26", "role": "interviewer", "text": "如果让你从零做一个并发网关，限流怎么设计？", "align": "待确认 → 新问题 NQ-2" },
+        { "t": "14:31", "role": "interviewer", "text": "反问环节：你们 Agent 评测现在最大的瓶颈是什么？", "note": "反问 · 已列入 Pack 反问建议" }
+      ],
+      "review": { "status": "已复盘 · 2026-11-21", "rubric_dim": "结构/深度/证据/口径/边界", "conflicts": 0, "summary": "结构完整；q01 指标口径与实验边界被追问，遗漏两个锚点" }
+    },
+    "new_questions": [
+      { "id": "NQ-1", "from": "S2 · 14:16 面试官", "text": "评测集具体怎么构建的？怎么避免数据泄漏？", "suggestion": "收录为新知识块（与 q01 相邻，标注来源）", "status": "待确认" },
+      { "id": "NQ-2", "from": "S2 · 14:26 面试官", "text": "从零做并发网关，限流怎么设计？", "suggestion": "与 q08「并发与限流」同义 — 建议合并为 alias", "status": "待确认" }
+    ],
+    "evolution_q01": {
+      "versions": [
+        { "v": "v1", "date": "2026-11-05", "event": "澜山二面复盘后创建" },
+        { "v": "v2", "date": "2026-11-21", "event": "星桥二面复盘修订（当前版本）" }
+      ],
+      "pending_patch": {
+        "proposed": "2026-11-27", "status": "待用户确认（版本变更需人工确认后生效）",
+        "diff": [
+          { "type": "+", "text": "新增段：指标口径 —— 明确执行正确性 / 语义正确性的判定标准与采样比例" },
+          { "type": "+", "text": "新增段：实验边界 —— 说明结论适用范围与未验证能力" },
+          { "type": "-", "text": "删改：将「失败样本会分类」改为「失败归因按四类分桶并给出处置动作」" }
+        ]
+      }
+    },
+    "practice": {
+      "modes": [
+        { "id": "read", "name": "精读", "type": "辅助", "desc": "完整提词 + 参考回答 + 锚点全开", "counts": "不计入独立掌握度" },
+        { "id": "recall", "name": "主动回忆", "type": "独立", "desc": "只给问题，提交后揭示锚点与参考回答", "counts": "计入独立样本" },
+        { "id": "random", "name": "随机抽查", "type": "独立", "desc": "从已评估块随机抽 5 题盲测", "counts": "计入独立样本" },
+        { "id": "mock", "name": "模拟面试", "type": "独立", "desc": "按 Pack 顺序连续作答 + 实时语音转录", "counts": "计入独立样本" }
+      ],
+      "scope_options": ["优先突破 · 2 块", "星桥 Pack · 9 块", "已评估 · 7 块", "全部 · 9 块"],
+      "current_session": { "mode": "主动回忆 · 独立", "scope": "优先突破 · 2 块", "progress": "第 1/5 问 · q01", "question": "你如何证明 Agent 的实际效果是可靠的？" },
+      "recent_sessions": [
+        { "date": "11-26 21:40", "mode": "主动回忆", "detail": "优先突破 2 块 · 5 问 · 3 评分" },
+        { "date": "11-24 20:15", "mode": "模拟面试", "detail": "星桥 Pack · 语音 · 12 句转写" },
+        { "date": "11-21 22:00", "mode": "随机抽查", "detail": "已评估 7 块 · 5 问" }
+      ]
+    },
+    "overview": {
+      "next_interview": { "company": "星桥智能", "round": "终面", "datetime": "12-02（周三）14:00", "in_days": 5, "pack_status": "Pack 已生成 · 9 块覆盖 · 已过 6", "actions": ["打开面试空间", "继续过 Pack"] },
+      "worth_preparing": [
+        { "id": "q01", "reason": "高频 6/7 · 掌握 32% · 样本 4", "action": "开始练习" },
+        { "id": "q03", "reason": "高频 5/7 · 掌握 44% · 样本 3", "action": "开始练习" },
+        { "id": "q08", "reason": "0/7 场 · 未评估 · Pack 内待首答", "action": "首答" }
+      ],
+      "recent_feedback": { "source": "澜山二面 11-05 · 未通过", "text": "Agent 效果论证缺少评测口径与实验边界（q01）", "link": "去复盘" },
+      "pending_new_questions": 2,
+      "anti_kpi": "禁止综合准备度总分、无行动价值 KPI 卡"
+    }
+  }
+}

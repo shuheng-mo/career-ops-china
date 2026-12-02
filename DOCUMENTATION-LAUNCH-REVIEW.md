@@ -22,9 +22,9 @@
 
 ## 三、尚未完成的授权或公开操作（PO 决定）
 
-1. **M5 发布**：commit 已就绪，push 到 `china-main:main` 由 PO 执行
-2. **Social Preview 上传**：仓库 Settings → Social preview 手动传 `assets/09-github-social-1280x640.png`
-3. **Context7 索引**：站点已在 Docs7；「Add to Context7」需在 Context7 teamspace 连接 GitHub 仓库后开启（或 CLI 站点手动提交）
+1. **M5 发布**：✅ 已完成（2026-12-03，PO push，远端 main = `eb829b9`，后又有 `17928dc` / `eb829b9` 本地追加提交）
+2. **Social Preview 上传**（可选）：仓库 Settings → Social preview 手动传 `assets/09-github-social-1280x640.png`
+3. ~~Context7 索引~~ ✅ **已完成（2026-12-03）**：PO 通过 Context7 后台 Add Docs 连接 GitHub 仓库，索引成功 —— library ID **`/shuheng-mo/career-ops-china`**（998 snippets，Trust Score 8.5，Source Reputation High）；已用 Context7 MCP 实测 `resolve-library-id` + `query-docs` 可准确检索（如 bookmarklet 工作流）。后续 push 到 main 后在后台触发刷新即可更新索引
 
 > 2026-12-03 PO 裁定：① 视频 seek 缺陷接受现状，**不**上 GitHub Release（12 段 MP4 全部走 Docs7 托管）；② 原标记「暂缓」的 3 段视频（ai-evaluation / tailored-cv / interview-schedule）经 PO 人工确认无有效隐私内容，**已全部上线**（占位已替换为视频）。
 
@@ -45,9 +45,10 @@
 
 | # | 项 | 阻塞什么 | 建议 |
 |---|---|---|---|
-| 1 | PO 确认 push（M5） | README/文档站引用 GitHub 链接生效 | docs 站内 GitHub 链接指向 `blob/main`，push 后即解析 |
-| 2 | 大陆访问 Docs7 实测 | 宣传推广渠道选择 | PO 手机/大陆网络开 https://career-ops-china.docs7.io 验证 |
-| 3 | （可选）Add to Context7 | Agent 检索入口 | Context7 teamspace 连接仓库后开启 |
+| 1 | ~~PO 确认 push（M5）~~ | ✅ 已完成（2026-12-03） | — |
+| 2 | ~~Add to Context7~~ | ✅ 已完成（library `/shuheng-mo/career-ops-china`，实测可检索） | 后续 push 后在 Context7 后台触发刷新 |
+| 3 | 大陆访问 Docs7 实测 | 宣传推广渠道选择 | PO 手机/大陆网络开 https://career-ops-china.docs7.io 验证 |
+| 4 | （可选）手动上传 Social Preview | 分享卡片观感（不传则 GitHub 自动生成预览） | 仓库 Settings → Social preview 传 `assets/09-github-social-1280x640.png` |
 
 > 已裁定不再阻塞：视频 seek（接受 Docs7 托管现状，不上 GitHub Release）；3 段视频隐私（PO 确认可发布，已上线）。
 
@@ -59,5 +60,5 @@
 4. Hero Loop GIF ✅（`assets/hero-loop.gif` 2.0MB）
 5. 产品截图 ✅（`assets/screens/` ×7）
 6. 演示视频发布链接映射 ✅（`MEDIA-ASSETS.md` 表格）
-7. Context7 索引及 Agent readiness 验证记录 ✅/部分：llms.txt、llms-full.txt、`/<page>.md`、`/ask` 端点均已实测 200；Context7 索引刷新机制待连接仓库后开启（见三.4）
+7. Context7 索引及 Agent readiness 验证记录 ✅：llms.txt、llms-full.txt、`/<page>.md`、`/ask` 端点实测 200 + Context7 library `/shuheng-mo/career-ops-china` 已索引（998 snippets）并实测可检索
 8. 本评审报告 ✅

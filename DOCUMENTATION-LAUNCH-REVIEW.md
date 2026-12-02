@@ -36,7 +36,7 @@
 ## 五、已知平台访问限制与隐私发现
 
 - **Docs7 视频 seek 不可用**（免费与付费同架构）；播放/暂停/全屏正常
-- **大陆可达性未验证**（Cloudflare 在大陆的可达性依线路而异）
+- **大陆可达性（2026-12-03 PO 实测）：可达**；唯一问题 = **图片/视频加载较慢**（Docs7 走 Cloudflare 边缘，大陆线路无专门优化）。PO 已接受现状；若将来加载速度成为推广障碍，可选缓释：压缩视频体积（当前 108MB/12 段）→ GitHub Release asset 分发 → 静态封面 + 下载链接（spec §4 兜底）
 - **隐私审查方法局限**：5 秒/帧抽样，帧间未逐帧检查。抽帧标 ⚠️ 的 3 段（ai-evaluation / tailored-cv / interview-schedule）已由 **PO 人工全检确认无有效隐私内容**（2026-12-03），全部上线
 - **通用**：录屏浏览器书签栏可见（非 PII，PO 已确认可接受）
 - **12 段视频全部为演示/公开数据**（虚构数据集 林知行 + `example.invalid`，或公开 JD 页）
@@ -47,8 +47,10 @@
 |---|---|---|---|
 | 1 | ~~PO 确认 push（M5）~~ | ✅ 已完成（2026-12-03） | — |
 | 2 | ~~Add to Context7~~ | ✅ 已完成（library `/shuheng-mo/career-ops-china`，实测可检索） | 后续 push 后在 Context7 后台触发刷新 |
-| 3 | 大陆访问 Docs7 实测 | 宣传推广渠道选择 | PO 手机/大陆网络开 https://career-ops-china.docs7.io 验证 |
-| 4 | （可选）手动上传 Social Preview | 分享卡片观感（不传则 GitHub 自动生成预览） | 仓库 Settings → Social preview 传 `assets/09-github-social-1280x640.png` |
+| 3 | ~~大陆访问 Docs7 实测~~ | ✅ 已完成（2026-12-03 PO 实测：**可达**；唯一问题 = 图片/视频加载较慢，见「已知平台限制」） | — |
+| 4 | ~~手动上传 Social Preview~~ | ✅ 已完成（2026-12-03 PO 上传） | — |
+
+> **全部阻塞项清零，Launch v2.0 发布完成。**
 
 > 已裁定不再阻塞：视频 seek（接受 Docs7 托管现状，不上 GitHub Release）；3 段视频隐私（PO 确认可发布，已上线）。
 

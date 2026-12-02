@@ -14,7 +14,7 @@
 
 [为什么](#为什么做这个) · [工作流](#求职工作流) · [核心场景](#核心场景) · [快速开始](#快速开始) · [使用场景](#使用场景) · [隐私与原则](#隐私与原则) · [文档](#文档) · [路线图](#路线图与贡献)
 
-**📖 [在线产品文档](https://career-ops-china.docs7.io)** — 完整功能演示与操作指南（人和 Agent 都能读）
+**📖 [在线产品文档](https://career-ops-china.docs7.io)** — 完整功能演示与操作指南
 
 <img src="assets/hero-loop.gif" alt="career-ops-china 功能演示" width="100%">
 

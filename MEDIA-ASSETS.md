@@ -30,17 +30,19 @@
 | 发布文件 | 时长 | 体积 | 功能归属 | 隐私审查 | 发布位置 |
 |---|---|---|---|---|---|
 | `jd-capture.mp4` | 19.3s | 7.2MB | JD 捕获 | ✅ 干净（公开 JD 页 + 演示站） | docs7 `/jd-capture` + hero-loop |
-| `ai-evaluation.mp4` | 20.0s | 6.2MB | AI 评估 | ⚠️ **暂缓发布**：终端段疑似真实评估记录（真实 zhipin URL + 公司名评分表）、桌面壁纸入镜 | docs7 `/ai-evaluation` 占位 |
-| `tailored-cv.mp4` | 17.9s | 7.2MB | 定制简历 | ⚠️ **暂缓发布**：VS Code 显示真实定制简历文件（`cv-linzixing-*.md`）与内容 | docs7 `/tailored-cv` 占位 |
+| `ai-evaluation.mp4` | 20.0s | 6.2MB | AI 评估 | ✅ PO 2026-12-03 确认无有效隐私内容（抽帧疑点已由 PO 人工全检排除），可发布 | docs7 `/ai-evaluation` |
+| `tailored-cv.mp4` | 17.9s | 7.2MB | 定制简历 | ✅ PO 2026-12-03 确认无有效隐私内容，可发布 | docs7 `/tailored-cv` |
 | `application-ready.mp4` | 29.0s | 9.3MB | 投递就绪 | ✅ 干净（Demo 看板） | docs7 `/application-ready` + hero-loop |
 | `tracker.mp4` | 34.7s | 16.4MB | Tracker | ✅ 干净（Demo 租户 + example.invalid） | docs7 `/feishu-center` + hero-loop |
 | `follow-up.mp4` | 30.3s | 9.3MB | 跟进提醒 | ✅ 干净 | docs7 `/feishu-center` |
-| `interview-schedule.mp4` | 54.1s | 16.4MB | 面试日程 | ⚠️ **暂缓发布**：飞书日历帧含 `vc.feishu.cn` 会议链接、桌面壁纸入镜 | docs7 `/feishu-center` 占位（页内 note 说明） |
+| `interview-schedule.mp4` | 54.1s | 16.4MB | 面试日程 | ✅ PO 2026-12-03 确认无有效隐私内容（vc.feishu.cn 链接为演示日程），可发布 | docs7 `/feishu-center` |
 | `career-analytics.mp4` | 22.2s | 5.2MB | 投递分析 | ✅ 干净（Demo 仪表盘） | docs7 `/feishu-center` + hero-loop |
 | `knowledge-map.mp4` | 35.5s | 8.3MB | Knowledge Map | ✅ 干净（虚构 Atlas 数据集）；壁纸入镜 | docs7 `/knowledge-map` |
 | `interview-pack.mp4` | 36.2s | 13.4MB | Interview Pack | ✅ 干净（example.invalid 确认） | docs7 `/interview-pack` |
 | `practice-focus.mp4` | 30.2s | 7.2MB | 练习场 | ✅ 干净 | docs7 `/practice-focus` + hero-loop + Docs7 可行性验证 |
 | `answer-evolution.mp4` | 23.3s | 10.3MB | Replay & 答案演进 | ✅ 干净（虚构数据集） | docs7 `/answer-evolution` |
+
+> 2026-12-03 PO 裁定：抽帧审查标 ⚠️ 的 3 段（ai-evaluation / tailored-cv / interview-schedule）经 PO 人工确认**不含有效隐私内容**，全部上线。视频 seek 缺陷（Docs7 无 range 请求）接受现状，本轮不上 GitHub Release。
 
 ### Hero Loop 取材（v2）
 

@@ -1,0 +1,32 @@
+---
+title: 实验性功能边界
+description: Interview Studio 当前实际可用 / 待验证 / 已知限制
+---
+
+Interview Studio 标记为 **Experimental**。这一页如实列出当前状态，不夸大。
+
+## 实际可用（本地 MVP，测试覆盖 225 core + 38 frontend）
+
+- 本地工作台：`npm run interview:studio`（127.0.0.1 + token，零 CDN）
+- 知识库：查看 / 检索（词面）/ 编辑，CV 冷启动、深挖问卷、草稿审批全流程
+- 文字练习三模式：完整提词 / 锚点 / 盲测（盲测揭示前不泄漏块内容）
+- Interview Pack 编译：freshness 判定、硬闸门、freeze
+- Replay：逐字稿导入、说话人纠正、对齐确认、rubric 复盘、事实冲突闸门
+- Heatmap 与知识演进（patch 逐条审批）
+
+## 待验证
+
+- **云端 ASR（阿里云百炼 fun-asr-realtime）**：WS 协议完整实现并经本地 stub 验证，但**尚未用真实 Key 做端到端连通性、热词与费用读数验收** — 配置方法见 [docs/INTERVIEW-STUDIO.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/INTERVIEW-STUDIO.md)
+- **sherpa-local（本地 ASR）**：动态加载与 manifest 校验已实现，识别引擎接线待模型目录确认
+
+## 已知限制（诚实清单）
+
+- **语音模式默认 mock ASR** — 未配置云端时只有演练功能，不是真实语音识别
+- **检索是词面（lexical）**：BYOK embedding 适配层（OpenAI-compatible + hybrid RRF）已实现并有完整测试，但 server 检索端点尚未接线
+- Judge 走「agent 导出/回填」离线路径，无 API judge
+- 无移动端；纯本地单机，无多人协作
+
+## 我们不承诺的事
+
+- 不承诺「提高面试通过率」— 没有做过这样的实验，就不写这样的话
+- 不把 mock ASR 或未接通的 Provider 描述成已支持功能

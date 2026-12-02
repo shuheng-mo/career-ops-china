@@ -13,7 +13,7 @@
 git clone https://github.com/shuheng-mo/career-ops-china.git
 cd career-ops-china
 
-# 2. 依赖（只有 playwright）
+# 2. 依赖（含 playwright、ajv、marked、ws、yaml）
 npm install
 
 # 3. Chromium，用于生成 PDF

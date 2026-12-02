@@ -1,0 +1,48 @@
+---
+title: 命令与配置参考
+description: 常用命令速查与关键配置文件
+---
+
+## 常用命令
+
+| 命令 | 用途 |
+|---|---|
+| `npm run inbox-server` | JD 书签脚本本地接收服务 |
+| `npm run cv -- <file.md>` | 定制简历 markdown → PDF |
+| `npm run sync-check` | 简历事实一致性校验（违规非零退出） |
+| `npm run merge` | 把 `batch/tracker-additions/*.tsv` 合并进 tracker |
+| `npm run verify` | tracker 健康检查（report 链接 / URL 头 / PDF 存在性） |
+| `npm run pulse` | 投递脉搏（三口径漏斗 + 🟩🟨🟥 信号） |
+| `npm run funnel` | 三口径漏斗导出（JSON/CSV） |
+| `npm run followup` | 跟进提醒对账（+3 天跟进 / +14 天结案） |
+| `npm run interview -- add …` | 记录面试轮次（自动回写主表状态） |
+| `npm run interview:studio` | Interview Studio 本地工作台 |
+| `npm run interview:kb -- …` | 知识库 CLI（init / bootstrap / practice / …） |
+| `npm run meituan` / `npm run tencent` | 美团 / 腾讯官网在招岗位抓取 |
+| `npm run linkedin -- <链接\|search …>` | LinkedIn 岗位 JD 抓取（免登录接口） |
+| `npm run audit:stages` | 历史阶段审计回填（默认 dry-run） |
+
+## Career-ops 子命令（Claude Code 会话内）
+
+`/career-ops` 为主入口，常用子命令：
+
+- **JD 处理**：直接贴 JD 截图 / 文本 / URL（auto-pipeline）；`inbox` 处理书签捕获
+- **单岗位**：`offer`（评估）· `offers`（多 offer 对比）· `pdf`（定制简历）· `deep`（公司调研）
+- **线索**：`scan`（主动搜岗）· `radar`（定时线索雷达）· `batch`（批量处理）
+- **追踪沉淀**：`tracker`（申请状态）· `story-sync`（面试故事库）· `evolve`（简历进化）
+- **面试**：`interview-prep`（知识库）· `interview-review`（逐字稿复盘）· `interview-heatmap`
+
+## 关键配置文件
+
+| 文件 | 管什么 |
+|---|---|
+| `config/profile.yml` | 候选人信息、薪资、deal-breakers、tracker 后端 |
+| `modes/_profile.md` | archetype / Track 表 / 叙事 / 谈判脚本（个人定制层） |
+| `config/target_pool.md` | Tier A/B/C/D 公司池与画像反推规则 |
+| `portals.yml` | 门户查询配置（50+ 国内公司预配） |
+| `templates/states.yml` | 状态机 canonical 定义 |
+
+## 技术文档
+
+- [docs/MODES.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/MODES.md)（全部 mode 说明）
+- [docs/FEISHU.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/FEISHU.md)（飞书集成）

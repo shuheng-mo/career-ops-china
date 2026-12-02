@@ -1,0 +1,57 @@
+---
+title: 快速开始
+description: 安装、配置与第一次评估
+---
+
+## 它解决什么问题
+
+开源求职工具大多是海外向的：不连国内招聘平台、没有飞书生态、评估逻辑对大陆市场没有校准。career-ops-china 把这些全部本地化：Boss 直聘 / 猎聘 / 智联的 JD 用书签脚本一键捕获（绕开反爬，不碰平台 ToS），评估报告按中国大陆市场口径（职级对标、大小周折算、背调风险），追踪看板建在你自己的飞书多维表格里。
+
+## 安装步骤
+
+前置：[Claude Code](https://claude.ai/code)、Node.js 18+、可选 [lark-cli](https://github.com/larksuite/lark-cli)（接飞书才需要）。
+
+```bash
+# 1. clone
+git clone https://github.com/shuheng-mo/career-ops-china.git
+cd career-ops-china
+
+# 2. 依赖
+npm install
+
+# 3. Chromium（生成简历 PDF 用）
+npx playwright install chromium
+
+# 4. 复制配置模板
+cp config/profile.example.yml config/profile.yml
+cp templates/portals-china.example.yml portals.yml
+
+# 5. 启动 Claude Code
+claude
+```
+
+`modes/_profile.md` 和 `config/target_pool.md` 缺失时会从模板自动复制，不需要手动建。
+
+## 首次配置
+
+在 Claude Code 会话里依次完成（系统会引导你）：
+
+1. **CV**：把简历内容贴给 Claude，生成根目录 `cv.md`（markdown 事实层）
+2. **Profile**：填写 `config/profile.yml` — 城市期望、目标岗位、薪资区间、deal-breakers
+3. **Portals**：`portals.yml` 已预配 50+ 国内公司（大厂 + AI 独角兽 + 数据创业），可增删
+4. **了解用户**：独门武器、项目经历、红线 — 这步决定评估质量
+
+## 第一个岗位评估
+
+最直接的方式：**把 JD 截图或文本直接贴进 Claude Code**，系统会走完整 auto-pipeline（评估报告 + 编号入库 + tracker 同步）。
+
+## 配置与依赖
+
+- 完整配置说明：[docs/SETUP.zh.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/SETUP.zh.md)
+- 飞书集成：[docs/FEISHU.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/FEISHU.md)
+- 评估逻辑：[docs/EVALUATION.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/EVALUATION.md)
+
+## 边界与已知限制
+
+- 国内招聘门户（Boss/猎聘/拉勾）有登录墙和反爬，系统**不做平台自动化抓取**，JD 捕获走用户主动触发的书签脚本
+- `npm run sync-check` 在生成简历前强制校验事实一致性；简历变体不得引入 `cv.md` 里不存在的事实（背调风险）

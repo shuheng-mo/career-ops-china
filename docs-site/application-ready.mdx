@@ -1,0 +1,24 @@
+---
+title: 投递就绪
+description: 从评估到投递的最后一公里
+---
+
+## 它解决什么问题
+
+评估说「投」之后还有一堆琐事：岗位是否还在招、申请表里那些开放题怎么写、投完怎么记。career-ops-china 把这些串成闭环 — 但**最后一下提交永远是你自己点**。
+
+## 操作演示
+
+<video controls preload="metadata" src="/media/application-ready.mp4" />
+
+## 能力清单
+
+- **岗位在招核验**：`node tools/apply-link.mjs <url>` — Workday / SmartRecruiters 走公开接口确认，判不了的标 unverified 提醒你人工看
+- **申请表实时协助**：`/career-ops apply` 模式实时填表 + 起草开放题答案（转型叙事第一题就出现），cover letter 自动生成
+- **接触/投递事件留痕**：多次联系、多次投递走 Events 表自动滚回主表字段，不靠改字段覆盖
+- **跟进提醒**：+3 天跟进、+14 天结案，`npm run followup` 每天 9:00 对账，提醒走飞书任务
+
+## 功能边界
+
+- **永远不在你审核前替你提交申请** — 填表、起草、生成 PDF 都可以，点「发送」的只能是你
+- Boss 直聘 / 猎聘的站内沟通不走自动化（平台风控红线），系统只生成消息草稿

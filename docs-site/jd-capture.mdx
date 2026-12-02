@@ -1,0 +1,27 @@
+---
+title: JD 捕获
+description: 书签脚本一键捕获国内招聘平台的 JD
+---
+
+## 它解决什么问题
+
+Boss 直聘、猎聘、Mokahr 这些平台有登录墙和反爬，脚本抓取既不稳定也踩 ToS 红线。career-ops-china 的方案是**书签脚本（bookmarklet）+ 本地接收服务**：你在浏览器里看中的 JD，点一下书签就落盘成本地结构化 JSON，全程你主动触发、零自动化爬取。
+
+## 操作演示
+
+<video controls preload="metadata" src="/media/jd-capture.mp4" />
+
+## 操作步骤
+
+1. 终端启动本地接收服务：`node tools/jd-inbox-server.mjs`（或 `npm run inbox-server`）
+2. 浏览器打开 `tools/install.html`，把书签按钮拖到书签栏（装一次即可）
+3. 在任意 JD 页面点书签 → 页面提示 ✓，JSON 落盘到 `inbox/`
+4. 回 Claude Code 说一句「处理 inbox」，系统自动分桶（完整评估 / 批量忽略 / title-skip）并逐桶闭环
+
+详细机制见 [docs/JD-CAPTURE.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/JD-CAPTURE.md)。
+
+## 功能边界
+
+- 需要你本人登录着招聘平台（书签脚本读的是你当前页面，不代登录）
+- LinkedIn 岗位链接有免登录接口直连（`npm run linkedin -- <链接>`），不需要书签
+- 处理完的 inbox 文件强制归档到 `inbox/processed/`，避免重复消费

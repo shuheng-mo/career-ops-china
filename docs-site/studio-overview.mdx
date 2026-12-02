@@ -1,0 +1,47 @@
+---
+title: Interview Studio — 工作台概览
+description: 面试准备、实战复盘、记忆训练与知识演进（实验性）
+---
+
+## 它解决什么问题
+
+面试准备散落在笔记、逐字稿和脑子里：哪些问题被问过几遍、哪个回答被打脸过、下次该练什么 — 全靠记忆。Interview Studio 把这些变成一个**可版本化的知识库 + 复盘闭环**：从 CV 冷启动建知识块，真实面试逐字稿回灌对齐，rubric 复盘出改进队列，patch 逐条审批演进。
+
+**逐字稿不是必需品** — 新用户仅凭 CV 即可冷启动。
+
+## 启动
+
+```bash
+npm run interview:kb -- doctor      # 环境体检
+npm run interview:kb -- init        # 建本地数据目录（幂等）
+npm run interview:kb -- bootstrap --from cv   # CV 冷启动生成种子问题
+npm run interview:studio            # 本地工作台（只监听 127.0.0.1，带随机 token）
+```
+
+**核心流程全程不需要任何 API Key**：确定性操作全本地，语义任务走「CLI 导出任务 JSON → agent 回填 → 校验提交」离线路径。
+
+## 工作台
+
+![工作台](/assets/interview-workspace.png)
+
+工作台回答「下一小时花在哪」：下一场面试倒计时、按「频率 × (1 − 掌握度)」排出的最值得准备题、知识库状态（知识块/真实面试样本/待处理种子）、待审批的 patch、最近练习记录。
+
+## 五个页面
+
+| 页面 | 干什么 | 文档 |
+|---|---|---|
+| 知识库 | 知识块矩阵（独立掌握度 × 真实面试提问率），点击看锚点/参考答案/版本 | [Knowledge Map](/knowledge-map) |
+| 面试 | 申请维度面试空间 + Interview Pack 编译 | [Interview Pack](/interview-pack) |
+| 练习 | 文字练习三模式（精读/主动回忆/随机抽查/模拟面试）+ 语音练习 | [Practice Focus](/practice-focus) |
+| 复盘 | 逐字稿导入 → 对齐 → rubric 复盘 → 改进队列 | [Replay & Answer Evolution](/answer-evolution) |
+| 设置 | 站内设置（语言/主题等） | — |
+
+## 安全设计
+
+- 本地服务只监听 `127.0.0.1`，启动打印随机 token，URL 不带 token 打不开
+- 零 CDN（CSP `default-src 'self'`），转录等非可信内容渲染时 HTML-escape
+- 默认 `interview.enabled: false` — 不 init 不启用，旧流程零变化
+
+## 技术文档
+
+完整安装、配置、命令：[docs/INTERVIEW-STUDIO.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/INTERVIEW-STUDIO.md) · 功能边界：[实验性功能说明](/studio-limits)

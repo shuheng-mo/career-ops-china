@@ -1,6 +1,6 @@
 # Interview Studio — 面试准备、实战复盘、记忆训练与知识演进
 
-> 状态：**P0+P1 已实现（shipped）**；Pack Compiler（P2）/ 本地 UI（P3）/ 实时 ASR 提词（P4）为 planned，未实现的功能不在本文档里冒充已支持。
+> 状态：**In Development**（本地 MVP）。文字练习、Knowledge Map、Pack、Replay、Answer Evolution 可在本地服务中使用；语音默认使用 mock ASR，云端 ASR 尚未用真实密钥验证，`sherpa-local` 未接入；产品验收尚未完成。
 > 规格：[`docs/interview-studio/spec-v0.2.md`](interview-studio/spec-v0.2.md) · 决策记录：[`docs/interview-studio/decisions.md`](interview-studio/decisions.md)
 
 ## 这是什么

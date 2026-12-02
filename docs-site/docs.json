@@ -1,0 +1,52 @@
+{
+  "name": "career-ops-china",
+  "colors": {
+    "primary": "#7C3AED"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "开始使用",
+        "pages": [
+          "index",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "精准投递",
+        "pages": [
+          "jd-capture",
+          "ai-evaluation",
+          "tailored-cv",
+          "application-ready"
+        ]
+      },
+      {
+        "group": "飞书求职指挥中心",
+        "pages": [
+          "feishu-center"
+        ]
+      },
+      {
+        "group": "Interview Studio",
+        "pages": [
+          "studio-overview",
+          "knowledge-map",
+          "interview-pack",
+          "practice-focus",
+          "answer-evolution",
+          "studio-limits"
+        ]
+      },
+      {
+        "group": "进阶使用与参考",
+        "pages": [
+          "tracks-cv-evolve",
+          "commands-config",
+          "privacy",
+          "faq-roadmap"
+        ]
+      }
+    ]
+  }
+}

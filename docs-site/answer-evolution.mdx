@@ -1,0 +1,36 @@
+---
+title: Replay & Answer Evolution — 复盘与答案演进
+description: 逐字稿 → 对齐 → rubric 复盘 → 事实冲突闸门 → patch 逐条审批
+---
+
+## 它解决什么问题
+
+面完不复盘，同一个坑掉两次。Replay 把逐字稿变成结构化复盘：问题对齐到知识块、rubric 五维打分、**事实冲突直接拦截** — 你面试里说的和知识库里记的不一致时，系统不会装没看见。
+
+## 操作演示
+
+<video controls preload="metadata" src="/media/answer-evolution.mp4" />
+
+## 复盘工作流（三段式）
+
+1. **① 切分问题**：逐字稿按问题切开
+2. **② 对齐知识块**：每个问题映射到知识库（命中/未命中/新问题）
+3. **③ 评审复盘**：rubric 五维（如 why-ai-app / dataloop-masking / agent-arch）出分，事实冲突闸门拦截矛盾陈述
+
+复盘摘要里每个问题给出维度评分（A2 · C2 · R2 · C2 等），薄弱维度一目了然。
+
+## Answer Evolution — patch 逐条审批
+
+真实面试反复暴露的知识块缺口（比如「锚点代价比 + 故障恢复时间」量化的缺失）会生成 **patch 提案**：alias_add / block_edit 等，逐条**批准/拒绝/应用** — 应用后近迭代 patch 才与块同步，过期自动 stale 不覆盖。
+
+## 操作步骤
+
+```bash
+npm run interview:studio   # 工作台 → 复盘 → 导入转录
+# CLI 等价：replay 相关命令见 docs/INTERVIEW-STUDIO.md
+```
+
+## 功能边界
+
+- 逐字稿支持说话人纠正与对齐确认 — 自动对齐不完美时人工改
+- 未逐字稿也能用：模拟面试与练习同样进掌握度统计，只是「真实面试提问率」分母不涨

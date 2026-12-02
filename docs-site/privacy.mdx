@@ -1,0 +1,33 @@
+---
+title: 隐私与数据处理
+description: Local-first 架构下的数据边界
+---
+
+## 架构承诺
+
+career-ops-china 是 **China-first · Local-first · BYOK**：
+
+- **求职数据只在你手上**：tracker 可跑纯 markdown 后端（零云端），或飞书 Bitable（数据在你自己的租户）
+- **BYOK**：调用任何模型 API 用你自己的 Key，系统不经手、不托管、不代理
+- **公开仓库不含个人信息**：`cv.md`、`config/profile.yml`、`data/`、`output/`、`inbox/`、`reports/` 等个人层全部 gitignored，仓库里只有代码、模板与文档
+
+## 数据流转
+
+| 数据 | 存哪 | 出本机的条件 |
+|---|---|---|
+| JD 原文 | `inbox/*.json`（本地） | 只在你主动调用模型 API 评估时作为 prompt 发出 |
+| 评估报告 | `reports/`（本地） | 同上 |
+| 申请 tracker | markdown 或你的飞书租户 | lark-cli 直连你的租户，无中间服务 |
+| 简历 | `cv.md` / `output/`（本地） | 生成 PDF 全程本地渲染（Playwright） |
+| Interview Studio | 本地数据目录 | 语义任务走「导出 JSON → agent 回填」离线路径 |
+
+## 平台红线（系统设计里写死的）
+
+- **不爬反爬平台**：Boss 直聘 / 猎聘 / 拉勾的 ToS 禁止自动化，JD 捕获只走你手动触发的书签脚本
+- **不替你提交申请**：填表、起草、生成 PDF 都可以，点「发送」的只能是你
+- **不伪造经历**：`sync-check` 强制简历变体与事实层一致 — 国内背调会查
+- **不在触达消息里写手机号**：系统层面拦截
+
+## 发布演示数据的处理
+
+README 与文档站的演示视频 / 截图全部使用**完全虚构的数据集**（虚构候选人、虚构公司、`example.invalid` 域名），录制前按隐私清单逐段审查；你自己的真实求职数据不出现在任何发布物料里。

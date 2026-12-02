@@ -2,6 +2,9 @@
   "name": "career-ops",
   "version": "1.0.0",
   "description": "AI-powered job search pipeline built on Claude Code",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "verify": "node tools/verify-pipeline.mjs",
     "normalize": "node tools/normalize-statuses.mjs",

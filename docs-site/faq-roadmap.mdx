@@ -1,0 +1,45 @@
+---
+title: FAQ 与路线图
+description: 常见问题与后续计划
+---
+
+## FAQ
+
+**Q: 和直接用 ChatGPT/Claude 改简历有什么区别？**
+区别在系统化：评估有证据链和闸门（不是感觉），tracker 有状态机和漏斗（不是脑子记），简历有事实校验（不是每次重写）。所有 prompt、规则、数据模型都开源可审计，你可以改成自己的。
+
+**Q: 一定要用飞书吗？**
+不。tracker 默认 markdown 后端零依赖；飞书 Bitable 是可选升级（看板/视图/公式）。两后端一行配置切换。
+
+**Q: 国内平台不是禁止自动化吗，这个工具合规吗？**
+系统设计严格遵守：不爬反爬平台、JD 捕获走你手动点的书签脚本、站内沟通不自动化、提交申请永远你手动点。它自动化的是**评估、写作、追踪**这些你自己的工作流，不是平台操作。
+
+**Q: 我不是 AI 岗位，能用吗？**
+可以。archetype、Tier 池、评分维度全部可定制（`modes/_profile.md`），fork 出来改成你的方向就行 — 这就是它的设计目的。
+
+**Q: Interview Studio 的语音功能是什么状态？**
+实验性。默认 mock ASR（演练），云端 ASR 协议已实现但待真实 Key 验收。详见[实验性功能边界](/studio-limits)。
+
+**Q: 一台新机器要跑多久？**
+clone → npm install → playwright install → 配置模板 → 在 Claude Code 里跟着 onboarding 走。不接飞书的话 15 分钟内能出第一份评估报告。
+
+## 路线图
+
+**MVP（当前）**：三大场景可用 — 精准投递、飞书指挥中心、Interview Studio（Experimental）
+
+**并行推进中**：
+
+- 真实求职自用验证
+- Public Beta 与用户反馈收集
+- 文档站与 Agent 可检索知识（Context7 索引）
+
+**后续方向**：
+
+- Interview Studio：云端 ASR 真实 Key 验收、embedding 检索接线
+- 更多国内门户适配（官网 careers 抓取已有美团/腾讯，按需扩展）
+- Agent Skill 生态（`.well-known/agent-skills` 已由 Docs7 自动发布）
+
+## 贡献与反馈
+
+- Issue / PR：[GitHub 仓库](https://github.com/shuheng-mo/career-ops-china)
+- 贡献指南：[CONTRIBUTING.md](https://github.com/shuheng-mo/career-ops-china/blob/main/CONTRIBUTING.md)

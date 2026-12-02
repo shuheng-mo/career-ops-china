@@ -130,3 +130,22 @@ interview-prep.bak*/
 
 # interview-studio Pencil 设计源（与 design/ 同属本地设计工作区）
 interview-studio.pen
+
+# === Isolated demo workspace (fictional data for release videos/screenshots, never commit) ===
+demo-workspace/
+
+# === 媒体发布策略（launch v2.0）：大 GIF / 原始中文截图不进 git ===
+# 主仓库只保留品牌素材 + hero-loop.gif + assets/screens/ 英文发布截图
+assets/*.gif
+!assets/hero-loop.gif
+# 中文命名的原始截图（发布用英文副本在 assets/screens/）
+assets/评估报告示例.png
+assets/飞书看板.png
+assets/工作台.png
+assets/知识库.png
+assets/面试.png
+assets/练习.png
+assets/复盘.png
+
+# 历史遗留大 GIF（8.3MB，内容过时无引用，从 tree 移除）
+docs/demo.gif

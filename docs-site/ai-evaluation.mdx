@@ -1,0 +1,37 @@
+---
+title: AI 岗位评估
+description: A-F 六维评估报告：CV 匹配、Tier 分层、投递闸门
+---
+
+## 它解决什么问题
+
+海投的回复率远低于精准投递。career-ops-china 的评估不是「打分了事」，而是一份有证据链的决策报告：JD 每条要求对照 CV 具体行、公司落在真实可达池的 Tier、薪酬对国内中文数据源（看准网/脉脉/OfferShow）、最后按「方向 fit × 公司 Tier」查投递闸门表决定投不投。
+
+## 操作演示
+
+:::note
+本功能的演示视频正在做最终隐私审查，暂未上线。
+:::
+
+## 评估报告长什么样
+
+一份报告 = **Step 0**（Track/Tier 归类 + 闸门判定）+ **Block A-F**（岗位摘要 / CV 匹配表 / 级别策略 / 薪酬调研 / 个性化方案 / 面试准备），头部带 Score、Track、Tier、可达性标签、验证状态。示例截图：
+
+![评估报告示例](/assets/evaluation-report.png)
+
+评估逻辑详解见 [docs/EVALUATION.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/EVALUATION.md)。
+
+## 操作步骤
+
+任选其一入口：
+
+- **贴 JD**：截图或文本直接发给 Claude Code（主路径，auto-pipeline）
+- **贴 URL**：国内门户 URL 抓不到 JD 时系统会让你截图
+- **批量**：`/career-ops batch` 并行处理一批 inbox 线索
+- **官网链接复核**：`node tools/apply-link.mjs` 用公开接口确认岗位是否还在招
+
+## 功能边界
+
+- 评分维度权重、Tier 池、deal-breakers 全部可定制（`modes/_profile.md`、`config/target_pool.md`）
+- 系统强制「低分不投」伦理：Score < 4.0 明确建议不投；提交动作永远由你手动完成
+- 薪酬数据来自公开中文源，查不到时如实标注「未查到」，不编造

@@ -1,0 +1,43 @@
+---
+title: 多方向 Track 与 CV 进化
+description: 六条求职 Track、简历事实账本与版本管理
+---
+
+## 多方向 Track（技能轴 × 行业轴）
+
+大陆求职不同方向混在一个池里评分会失真。career-ops-china 用 **Track = 技能轴（archetype）× 行业轴（domain）** 的单一标量贯穿全系统：报告头、tracker 字段、投递闸门全用它。
+
+内置 6 条 Track（可在 `modes/_profile.md` 定制）：
+
+| Track | 方向 × 行业 | fit |
+|---|---|---|
+| `ai-app` | AI 应用 / Agent × 通用 | primary |
+| `ai-app-auto` | AI 应用 / Agent × 汽车 | secondary |
+| `auto-data` | 智驾数据闭环 × 汽车 only | secondary |
+| `auto-algo` | 智驾感知规控 × 汽车 | evidence-gated |
+| `ai-data-bridge` | 为 AI 做数据工程 × 通用 | bridge |
+| `ai-gov-bridge` | 数据治理 + LLM × 通用 | bridge |
+
+fit 决定两件事：**北极星对齐度的评分上限**（primary 5.0 / secondary 4.0 / bridge 3.5）和**投递闸门**（`fit × Tier` 查表，如 primary×Tier A/B ≥ 3.8 才进投递候选）。
+
+## CV 进化（cv-evolve）
+
+简历上的每个数字都要经得起背调。cv-evolve 模块管两件事：
+
+- **事实账本**（`cv-evolve/ledger.yml`，gitignored）：每个指标的出处与证据等级
+- **版本快照 + CHANGELOG**：cv.md 每次变更经 `npm run cv:version -- commit` 快照留痕，`affected` 列出哪些定制简历还带着旧口径 — 已发出的简历永不重生成，未发出的可选择性重做
+
+```bash
+npm run cv:version -- status | commit | log | diff | affected
+npm run sync-check   # 简历变体事实一致性校验（违规非零退出）
+```
+
+## 定制规则
+
+- `cv.md` 是事实层 canonical；`cv-<track>.md` 变体只能改写措辞、取舍重排
+- 变体出现 `cv.md` 里没有的雇主、日期、学历或数字 → `sync-check` 直接拦截（国内背调会查）
+
+## 技术文档
+
+- [docs/CUSTOMIZATION.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/CUSTOMIZATION.md)（archetype 与评分定制）
+- [docs/EVALUATION.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/EVALUATION.md)（评估逻辑）

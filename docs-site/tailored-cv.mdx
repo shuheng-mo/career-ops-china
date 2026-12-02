@@ -1,0 +1,32 @@
+---
+title: 定制简历
+description: 按岗位生成定制 CV 并转 PDF
+---
+
+## 它解决什么问题
+
+同一份简历投所有岗，是回复率低的最大原因之一。career-ops-china 按「Track（方向）× 岗位」生成定制简历：markdown 源文件可编辑、模板纯黑无花活、事实层强制校验 — 定制版**只能**改写、裁剪、重排 `cv.md` 里已有的事实，不得新增雇主、日期或数字。
+
+## 操作演示
+
+:::note
+本功能的演示视频正在做最终隐私审查，暂未上线。
+:::
+
+## 操作步骤
+
+1. 评估完成后（或直接给 JD），让 Claude 生成定制简历 markdown 到 `output/`
+2. 人工审一遍措辞 — 每个数字都能在 `cv.md` 里找到出处
+3. 转 PDF：`npm run cv -- output/cv-candidate-xxx.md`
+4. 生成前系统自动跑 `npm run sync-check`（事实一致性校验，违规非零退出）
+
+## 硬规则
+
+- 纯黑文本、不用箭头符号、页眉无项目链接（国内打印与 ATS 友好）
+- 中文 CV 有特定约定（见 `modes/pdf.md`）
+- 已发出的简历永不重生成（口径漂移是背调大忌）
+
+## 配置与依赖
+
+- PDF 生成：`tools/cv-md-to-pdf.mjs`（Playwright 渲染）
+- 简历进化（数字溯源与版本管理）：[cv-evolve](/tracks-cv-evolve) 一节

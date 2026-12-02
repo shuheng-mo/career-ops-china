@@ -1,0 +1,32 @@
+---
+title: Interview Pack — 面试包编译
+description: 按申请编号把公司资料、知识块、计划编译成一份考前包
+---
+
+## 它解决什么问题
+
+面试前一晚现查公司资料、翻旧笔记、拼复习清单 — 又慢又漏。Interview Pack 按申请编号一键编译：公司资料**逐字引用**评估报告 Block C 并带 freshness 判定，相关知识块按优先级选入，needs_review 块进「硬闸门」段单独提醒。
+
+## 操作演示
+
+<video controls preload="metadata" src="/media/interview-pack.mp4" />
+
+## 关键机制
+
+- **freshness 判定**：公司资料超过 7 天提示重查、超过 30 天标过期 — 拿三个月前的调研去面试是常见翻车点
+- **硬闸门**：needs_review 块不进正文，单独列出逼你处理
+- **freeze**：包冻结后不受知识库后续变化影响（考前版本稳定）
+- **预算不足**：显式列出未覆盖的知识块，不静默裁剪
+
+## 操作步骤
+
+```bash
+npm run interview:studio   # 工作台 → 面试 → 构建 Pack
+# CLI 等价：
+# pack build --application <编号>
+```
+
+## 功能边界
+
+- 测试与离线场景用 `--fixtures-tracker / --reports-dir / --cv-file` 注入，不触真实 tracker
+- Pack 的公司资料质量取决于评估报告 Block C 的质量 — 没评估过的公司先跑评估

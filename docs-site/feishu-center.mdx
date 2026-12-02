@@ -1,0 +1,44 @@
+---
+title: 飞书求职指挥中心
+description: Tracker 看板、跟进提醒、面试日程、投递脉搏
+---
+
+## 它解决什么问题
+
+申请一多，markdown 表格就管不过来了：哪家的流程到第几轮、哪个该跟进、渠道回复率怎么样 — 这些需要看板和自动化。career-ops-china 把求职 tracker 建在**你自己的飞书多维表格**里（数据在你手上的租户，不上传任何第三方），本地工具通过 lark-cli 读写，markdown 快照留在仓库里做只读镜像。
+
+## Tracker — 申请看板
+
+<video controls preload="metadata" src="/media/tracker.mp4" />
+
+- 双后端：纯 markdown（`data/applications.md`）或飞书 Bitable，配置一行切换
+- 状态机 + 漏斗字段：接触 / 正式投递 / 面试轮次 / 结果，每步带证据口径
+- 三套漏斗口径（接触 / 正式投递 / legacy）+ 每周投递脉搏：按渠道历史回复曲线算「到今天该收几个回复」，出现异常直接给 🟥 暂停投递信号
+
+## Follow-up — 跟进提醒
+
+<video controls preload="metadata" src="/media/follow-up.mp4" />
+
+- 发起接触后 +3 天跟进、+14 天结案，launchd 每天 9:00 对账
+- 提醒落地为**飞书任务**（不是日报推送），处理完勾掉即可
+
+## Interview Schedule — 面试日程
+
+:::note
+本功能的演示视频正在做最终隐私审查，暂未上线。
+
+能力：每一轮面试用 `npm run interview -- add <编号> <轮次> <日期> <结果>` 记录，自动回写主表的 furthestStage / exitStage / Status；面试排期可同步飞书日历并自动建视频会议。
+:::
+
+## Career Analytics — 投递分析
+
+<video controls preload="metadata" src="/media/career-analytics.mp4" />
+
+- 在库总数、按日期投递量、状态分布、分 Track 条数、渠道占比、首次回复类型、漏斗转化
+- 每周 7 天回复率 / 回复中位天数按周出趋势
+- `npm run pulse -- --sync` 把每周批次写进 Pulse 表并补看板图表
+
+## 配置与依赖
+
+- 飞书集成与 lark-cli 配置：[docs/FEISHU.md](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/FEISHU.md)
+- Bitable 双后端切换、字段约定与坑位清单都在该文档里

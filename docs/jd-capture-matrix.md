@@ -52,9 +52,9 @@
 | ATS | 详情页模式 | SSR JD 文本 | JSON-LD | CSP 禁 fetch | 分类 | apply-link 校验 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Greenhouse | `boards/job-boards.greenhouse.io/{co}/jobs/{id}` | ✅ [headless] 13584 chars | ❌ | **是**（connect-src 白名单）[curl] | **通用书签已验证** [headless + Brave 12-07]（window.open 通道） | `boards-api.greenhouse.io/v1/boards/{co}/jobs/{id}`（C4 已接） |
-| Lever | `jobs.lever.co/{co}/{uuid}` | ✅ [headless] 5300 chars + [curl] 完整 `<title>` SSR | ✅ | 否 | **通用书签已验证** | `api.lever.co/v0/postings/{co}?mode=json`（C4 已接） |
+| Lever | `jobs.lever.co/{co}/{uuid}` | ✅ [headless] 5300 chars + [curl] 完整 `<title>` SSR | ✅ | 否 | **通用书签已验证** [Brave 12-07 ✓] | `api.lever.co/v0/postings/{co}?mode=json`（C4 已接） |
 | Ashby | `jobs.ashbyhq.com/{co}/{uuid}` | ✅ | ✅ | **是**（default-src 'none'）[curl] | **通用书签已验证**（用户真实浏览器已跑通 3 层发送链） | 暂无（unverified 降级，不误判） |
-| SmartRecruiters | `careers.smartrecruiters.com/{co}/{id}` | ❌ SPA 壳 [headless] 1908 chars；详情 URL 会 302 回板块页 | ❌ | 部分 | **手动兜底**（capture：页面是壳，书签抽不全）；存活校验走公开 API | `api.smartrecruiters.com/v1/companies/{co}/postings`（已有） |
+| SmartRecruiters | `careers.smartrecruiters.com/{co}/{id}` | ❌ SPA 壳 [headless] 1908 chars；详情 URL 会 302 回板块页 | ❌ | 部分 | **手动兜底**（capture）；校验走公开 API | `api.smartrecruiters.com/v1/companies/{co}/postings`（已有） |
 | Workday | `*.myworkdayjobs.com/en-US/{site}/job/...` | ❌ 敌意 SPA [headless 进 maintenance 页] | ❌ | — | **手动兜底**（capture） | `/wday/cxs/` handler（已有） |
 
 ## 用户 Brave 验收清单（更新矩阵用）
@@ -67,8 +67,8 @@
 4. [ x ] Remote Python：任意 `/jobs/{hex}/` 详情 → 书签
 5. [ x ] JobsByCulture：/jobs 列表 → 详情 → 书签 —— **实测 $19/月会员墙，岗位信息不可见 → 改判暂不支持**
 6. [ x ] Greenhouse：任意 `boards.greenhouse.io/{co}/jobs/{id}` → 书签（确认 window.open 通道 ✓）
-7. [ ] Lever：任意 `jobs.lever.co/{co}/{id}` → 书签（入口：https://jobs.lever.co/binance，勿去 lever.co 主站）
-8. [ ] SmartRecruiters：任意详情页 → 书签（预期效果差，确认手动兜底分类；入口：https://careers.smartrecruiters.com/DeliveryHero，勿去 smartrecruiters.com 主站）
+7. [ x ] Lever：任意 `jobs.lever.co/{co}/{id}` → 书签 —— **Brave 验收通过**（入口：https://jobs.lever.co/binance，勿去 lever.co 主站）
+8. [ x ] SmartRecruiters：任意详情页 → 书签 —— **Brave 验收确认手动兜底分类**：标题抓到的是页面兼容性横幅（「Sorry, Internet Explorer 11 is no longer…」），JD 本体是 SPA 壳抽不全（入口：https://careers.smartrecruiters.com/DeliveryHero，勿去 smartrecruiters.com 主站）
 9. [ x ] Slasify：人工确认无独立职位详情页 → 维持暂不支持（确认为招聘外包服务商 EOR/薪酬代管，非职位平台）
 
 ## 已知限制与边界

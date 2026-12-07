@@ -55,7 +55,7 @@ flowchart LR
 
 ### 01 精准投递
 
-- **发现**：bookmarklet 抓取你已经打开的 JD 页面；神仙外企、腾讯、LinkedIn 等通过公开接口获取线索
+- **发现**：bookmarklet 抓取你已经打开的 JD 页面——国内 6 站专用书签 + `remote-jobs` 书签覆盖海外/远程平台（Greenhouse / Lever / Ashby / SmartRecruiters / Workday 与远程聚合站）；神仙外企、腾讯、LinkedIn 等通过公开接口获取线索
 - **评估**：A-F 六块评估 + 10 维加权评分，低于 4.0/5 明确建议不投
 - **校验**：投递前用 `npm run apply-link` 确认官网链接仍在招
 - **简历**：基于 `cv.md` 生成定制简历 PDF，`npm run sync-check` 检查新增的事实

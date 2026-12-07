@@ -1,11 +1,13 @@
 ---
 title: JD 捕获
-description: 书签脚本一键捕获国内招聘平台的 JD
+description: 书签脚本一键捕获国内与海外/远程招聘平台的 JD
 ---
 
 ## 它解决什么问题
 
 Boss 直聘、猎聘、Mokahr 这些平台有登录墙和反爬，脚本抓取既不稳定也踩 ToS 红线。career-ops-china 的方案是**书签脚本（bookmarklet）+ 本地接收服务**：你在浏览器里看中的 JD，点一下书签就落盘成本地结构化 JSON，全程你主动触发、零自动化爬取。
+
+海外招聘同样覆盖：`remote-jobs` 书签统一支持 **Greenhouse / Lever / Ashby / SmartRecruiters / Workday** 五大 ATS 详情页和主流远程聚合站（Real Work From Anywhere、Remote OK、Remotive、We Work Remotely、电鸭、Wellfound、AI Dev Jobs 等）。优先读页面上的 schema.org JobPosting 结构化数据，拿不到就走通用提取；CSP 严格的站点自动切换「新标签」通道。逐站支持口径见 [能力矩阵](https://github.com/shuheng-mo/career-ops-china/blob/main/docs/jd-capture-matrix.md)。
 
 ## 操作演示
 
@@ -25,3 +27,6 @@ Boss 直聘、猎聘、Mokahr 这些平台有登录墙和反爬，脚本抓取�
 - 需要你本人登录着招聘平台（书签脚本读的是你当前页面，不代登录）
 - LinkedIn 岗位链接有免登录接口直连（`npm run linkedin -- <链接>`），不需要书签
 - 处理完的 inbox 文件强制归档到 `inbox/processed/`，避免重复消费
+- **书签只捕获你主动打开的单岗位页**——不做批量搜岗、定时雷达或整站爬取；发现岗位是 scan / 线索雷达的职责
+- 捕获成功不等于岗位仍在招：处理阶段会用公开接口复核投递链接（Workday / SmartRecruiters / Greenhouse / Lever）
+- 已知不支持：Upwork / Toptal（登录墙 / 仅入驻页）、HN Hiring（正文在 HN 帖）、SmartRecruiters 与 Workday 的捕获走手动兜底（SPA 壳）

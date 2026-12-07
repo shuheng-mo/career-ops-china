@@ -35,18 +35,19 @@
 4. 服务写入 `inbox/*.json`
 5. 你运行 `/career-ops inbox`，Claude 批量评估
 
-### 6 个 bookmarklet
+### 7 个 bookmarklet
 
 | Bookmarklet | 适用页面 |
 |---|---|
 | `universal` | V2EX / GitHub / 公司自有 careers 静态页，覆盖大多数场景 |
+| `remote-jobs` | **海外/远程平台 + 通用 ATS**：Greenhouse / Lever / Ashby / SmartRecruiters / Workday 详情页，远程聚合站（Real Work From Anywhere / Remote OK / Remotive / We Work Remotely / 电鸭 / Wellfound / AI Dev Jobs 等）。JSON-LD 优先，未知站点走通用提取 |
 | `boss-zhipin` | `zhipin.com` 详情页（去反复制 + 结构化字段） |
 | `liepin` | `liepin.com` 详情页 |
 | `lagou` | `lagou.com` 详情页 |
 | `mokahr` | `mokahr.com` / `app.mokahr.com` |
 | `dachang-spa` | 字节 / 阿里 / 蚂蚁 / 腾讯 / 美团 / 快手 / 小红书 / B 站 / 网易 / 京东 / 拼多多 / 百度 / 滴滴 / 智谱 / MiniMax / 阶跃 / 面壁 等 |
 
-源码在 `tools/bookmarklets/`。
+源码在 `tools/bookmarklets/`。海外平台的逐站支持口径（专用支持 / 通用书签已验证 / ATS 跳转后支持 / 手动兜底 / 暂不支持）见 [`docs/jd-capture-matrix.md`](jd-capture-matrix.md)。
 
 ### 一次性安装（约 5 分钟）
 
@@ -57,17 +58,31 @@ open tools/install.html       # 3. 在浏览器打开
 # 4. 显示书签栏（⌘+Shift+B），把彩色按钮拖进去
 ```
 
+### 升级（bookmarklet 更新后要重拖）
+
+bookmarklet 是拖进书签栏时**定格的那份代码**——源码更新后旧书签不会自动跟着变。升级步骤：
+
+1. `git pull`（或手动更新仓库）后跑 `npm run build-bookmarklets`
+2. 浏览器打开 `tools/install.html`，把对应按钮**重新拖一遍**（旧的拖到废纸篓）
+3. 点一下新书签确认 ✓ 提示
+
+> 2026-12-07 更新内容：全部书签增加了 127.0.0.1 IPv4 回退与 CSP「新标签」通道；新增 `remote-jobs` 书签。老用户至少要重拖 `universal` + 新拖 `remote-jobs`。
+
 ### 日常使用（每个 JD 约 5 秒）
 
 ```
 打开 JD 页 → 点对应 bookmarklet → 看到「✓ JD captured」→ 攒几个 → /career-ops inbox
 ```
 
+国内平台选对应站点书签；海外平台统一用 `remote-jobs`。CSP 严格站点（Greenhouse / Ashby / Remotive / WWR 等）点击后会自动开一个「新标签」完成发送，看到 ✓ 即成功，看完可关。
+
 inbox 处理完后，所有分拣过的 JSON（包括判为 SKIP / Discarded 的）都会移到 `inbox/processed/`，保证 inbox 清零。
 
 ### 安全
 
 - 服务只监听 `127.0.0.1`
+- payload 校验：必须是对象、`url` 限 http(s) 且 ≤2048 字符、超大 `raw_text` 拒绝；`platform` 进文件名前会 slug 化（路径注入无效）；同秒重复捕获自动加 `-2` 后缀不覆盖；写盘失败返回错误而不是假成功
+- **可选 token 模式**（默认关闭）：担心其他网页向本机投垃圾 JSON 时，服务端 `node tools/jd-inbox-server.mjs --token=某串密语` 启动，写请求必须带同一 token；`remote-jobs` 书签源码里有 `TOKEN` 常量，填同一串后重拖。不开启时行为与从前完全一致，旧书签无需重拖
 - `inbox/*.json` 只存在本地，已 gitignore
 - bookmarklet 不会把数据发给 Claude / Anthropic / 任何第三方，只发到你本机
 
@@ -121,10 +136,15 @@ npm run apply-link -- inbox/processed/jd-*.json
 | ATS | 判断方式 |
 |---|---|
 | Workday | 公开接口：200 在招，403 / 404 / 410 已下线 |
-| SmartRecruiters | 公开接口：200 在招，4xx 已下线 |
+| SmartRecruiters | 公开接口：200 在招，4xx 已下线（`jobs.` 与 `careers.` 域名都支持） |
+| Greenhouse | `boards-api` 接口：响应里的 `live` 字段说了算（false = 已停收，页面还在也不算在招）；404 已下线 |
+| Lever | postings 列表接口只含已发布岗位：id 在列表 = 在招，不在 = 已下线 |
+| Ashby | 无公开校验接口 → `unverified`（不误判；generic GET 遇 404 仍可判下线） |
 | 其他 | 404 / 410 或页面出现「已下线」类文案 → 已下线；否则标 `unverified`（SPA 壳页 HTTP 200 不代表岗位还在） |
 
 有任一 `closed` 时退出码为 2，方便脚本判断。
+
+海外平台的 JD capture 不做自动化发现——想知道「有哪些岗」，还是 scan / 线索雷达 / 你自己刷列表页；`remote-jobs` 书签只负责把**你已经打开的那一页**收进 inbox。
 
 ---
 

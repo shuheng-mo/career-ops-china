@@ -45,12 +45,14 @@ const META = {
 
 const files = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.js')).sort();
 
-const encode = (src) => {
+// Exported so tests can inject the byte-identical string users drag from install.html
+export const encodeBookmarklet = (src) => {
   // Strip leading comment block + trim
   const stripped = src.replace(/^\/\/.*$/gm, '').trim();
   // Wrap in IIFE only if not already; our files are all already async IIFEs
   return 'javascript:' + encodeURIComponent(stripped);
 };
+const encode = encodeBookmarklet;
 
 const cards = files
   .map((f) => {
@@ -137,7 +139,12 @@ ${cards}
 </html>
 `;
 
-fs.writeFileSync(OUT, html, 'utf8');
-console.log(`✓ Generated ${OUT}`);
-console.log(`  ${files.length} bookmarklets:`);
-files.forEach((f) => console.log(`    - ${f}`));
+function generateInstallHtml() {
+  fs.writeFileSync(OUT, html, 'utf8');
+  console.log(`✓ Generated ${OUT}`);
+  console.log(`  ${files.length} bookmarklets:`);
+  files.forEach((f) => console.log(`    - ${f}`));
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url);
+if (isMain) generateInstallHtml();

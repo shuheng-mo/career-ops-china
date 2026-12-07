@@ -184,13 +184,22 @@
     extracted: { ...extracted, raw_text: document.body.innerText.trim() },
   };
 
-  try {
-    const res = await fetch('http://localhost:8787/jd', {
+  const postJd = async (base) => {
+    const res = await fetch(base + '/jd', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const result = await res.json();
+    return res.json();
+  };
+  let result;
+  try {
+    try {
+      result = await postJd('http://localhost:8787');
+    } catch (e1) {
+      // 本机 localhost 可能解析到 IPv6(::1)，而 inbox server 只绑 127.0.0.1 —— 回退显式 IPv4
+      result = await postJd('http://127.0.0.1:8787');
+    }
     if (result.ok) {
       const debugLine = (companyRaw && companyFromHR && companyRaw !== companyFromHR)
         ? '\n(⚠️ 主卡片抽到 "' + companyRaw + '"，HR 反推 "' + companyFromHR + '"，已选 HR)'

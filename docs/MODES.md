@@ -46,12 +46,14 @@ Claude：
 7. 给出总分、推荐动作和谈薪锚点
 ```
 
-### Bookmarklet + inbox（国内主路径）
+### Bookmarklet + inbox（国内外主路径）
 
 ```
 一次性：npm run inbox-server → npm run build-bookmarklets → 把按钮拖到书签栏
 日常：  打开 JD 页 → 点按钮 → 攒几个 → /career-ops inbox
 ```
+
+国内平台用站点专用书签（Boss/猎聘/拉勾/Mokahr/大厂 SPA/通用），海外平台与 ATS（Greenhouse/Lever/Ashby/SmartRecruiters/Workday）和远程聚合站统一用 `remote-jobs` 书签——逐站支持口径见 [jd-capture-matrix.md](jd-capture-matrix.md)。
 
 详见 [JD-CAPTURE.md](JD-CAPTURE.md)。
 

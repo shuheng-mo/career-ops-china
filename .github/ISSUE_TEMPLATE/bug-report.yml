@@ -1,0 +1,58 @@
+name: 问题报告
+description: 安装失败、功能异常、文档错误
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 模块
+      options:
+        - 安装 / 启动
+        - JD 捕获（Bookmarklet / inbox）
+        - 岗位评估
+        - 定制简历 / PDF
+        - Tracker / 飞书集成
+        - Interview Studio
+        - 文档站 / README
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境
+      description: 操作系统、Node.js 版本（node --version）、终端；涉及 Interview Studio 请附浏览器
+      placeholder: "例：macOS 26 / Node v22.14.0 / Chrome"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从 clone 开始的完整步骤，附实际命令与输出
+      placeholder: |
+        1. git clone …
+        2. npm install
+        3. 执行 `npm run …`
+        4. 实际看到 …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: "⚠️ 提交前务必脱敏：删除 token、API Key、真实简历内容、真实公司/联系人信息、真实面试转录。本项目作者无法为你删除已公开的敏感内容。"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，没有重复
+        - label: 日志与截图已完成脱敏
+        - label: 我了解本项目依赖 Claude Code，模型相关问题会先自查 Key 配置

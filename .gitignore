@@ -13,6 +13,17 @@ data/reminders.md
 data/interviews.jsonl
 # strategy retros — cohort stats with company names and application numbers
 data/retro/
+# private handoff docs — 2026-12-03 起唯一持久层在 Drive（help-me-find-a-job/career-ops-china/），
+# 本地仓库不留副本；以下条目防止未来会话误重建误提交（见 PROJECT-CONTEXT.md §6）
+PROJECT-CONTEXT.md
+PROJECT-STATUS.md
+PUBLIC-LAUNCH-PLAN.md
+# 五平台发布草稿（审阅前的私有层，见 PUBLIC-LAUNCH-PLAN.md §7）
+launch-drafts/
+
+# 发布物料（用户手册 PDF 等）：任务约束「不自动上传或发布」，入库由用户决定
+marketing/
+.DS_Store
 
 # kimi job-hunter 日报副本（cp 到根目录喂 kimi-daily-import 的临时输入，materialize 后自动删）
 /20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].md

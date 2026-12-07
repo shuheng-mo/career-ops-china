@@ -76,9 +76,10 @@ career-ops-china/
 │   ├── tracker-backend.mjs         # tracker 统一 API
 │   ├── backends/                   # md / bitable 实现
 │   ├── feishu/                     # 飞书插件层（capabilities 是唯一的 lark-cli 出口）
-│   ├── bookmarklets/               # 6 个 bookmarklet 源码
-│   ├── jd-inbox-server.mjs         # localhost:8787
-│   ├── waiqi-scan.mjs, tencent-careers.mjs, linkedin-jobs.mjs, apply-link.mjs
+│   ├── bookmarklets/               # 7 个 bookmarklet 源码（含海外/远程 remote-jobs）
+│   ├── test/, audit/               # 捕获链路测试 + 海外平台审计
+│   ├── jd-inbox-server.mjs         # localhost:8787（--token 可选）
+│   ├── waiqi-scan.mjs, tencent-careers.mjs, linkedin-jobs.mjs, apply-link.mjs, title-filter.mjs
 │   ├── cv-md-to-pdf.mjs, cv-sync-check.mjs
 │   ├── merge-tracker.mjs, verify-pipeline.mjs, dedup-tracker.mjs, normalize-statuses.mjs
 │   └── setup-bitable-tracker.mjs, migrate-…, sync-md-from-bitable.mjs, backfill-…

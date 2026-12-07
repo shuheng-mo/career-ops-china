@@ -103,6 +103,16 @@ title_filter:
         - "推理"
         - "vLLM"
 
+        # -- 海外/远程英文标题正向词（title-filter 按 ASCII 词边界匹配，"Full-Stack"
+        #    连字符归一后命中 "Full Stack"）--
+        - "Machine Learning"
+        - "Software Engineer, AI"
+        - "AI Software Engineer"
+        - "AI Platform"
+        - "Full Stack"
+        - "Data Infrastructure"
+        - "Forward Deployed"
+
         # -- 后端 / 平台 --
         - "后端"
         - "Backend"

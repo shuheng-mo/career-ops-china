@@ -8,7 +8,10 @@
  *   3. 没有任何 track 命中 → drop
  *
  * 读 portals.yml；portals.yml 不存在时 fallback 到 templates/portals-china.example.yml。
- * 匹配为大小写不敏感子串（外企岗位标题多为英文，行为与旧测试一致）。
+ * 匹配规则（2026-12-07 海外扩展）：
+ *   - CJK 词条：大小写不敏感子串（原行为）
+ *   - ASCII 词条：词边界匹配 —— "Intern" 不再误杀 "International"/"Internal"
+ *   - 两侧都把 [-+_/,] 归一成空格 —— "Full-Stack" 能命中正向词 "Full Stack"
  */
 
 import { readFileSync, existsSync } from 'fs';
@@ -76,16 +79,30 @@ export function loadTitleFilter() {
 /**
  * 判定一个标题。返回 { keep, tracks: 命中的 track 名, why: 人读原因 }。
  */
+const isAsciiWord = (w) => /^[\x00-\x7F]+$/.test(w);
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const normalize = (s) => s.toLowerCase().replace(/[-+_/,]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function wordHit(word, title) {
+  if (!word) return false;
+  const nTitle = normalize(title);
+  const nWord = normalize(word);
+  if (!nWord) return false;
+  if (!isAsciiWord(word)) return nTitle.includes(nWord);
+  // s?：英文复数（"AI Agents" 命中 "Agent"）；International 仍不误杀 Intern
+  return new RegExp(`(^|[^a-z0-9])${escapeRe(nWord)}s?([^a-z0-9]|$)`).test(nTitle);
+}
+
 export function judgeTitle(title, filter) {
-  const hit = (words) => words.filter(w => w && title.toLowerCase().includes(w.toLowerCase()));
+  const hit = (words) => words.filter(w => wordHit(w, title));
   const g = hit(filter.globalNeg);
   if (g.length) return { keep: false, tracks: [], why: `全局红线 [${g.join(', ')}]` };
   const matched = [], why = [];
   for (const t of filter.tracks) {
     const pos = hit(t.positive), neg = hit(t.negative);
     if (pos.length && !neg.length) { matched.push(t.name); why.push(`${t.name} (+${pos.join('/')})`); }
-    else if (!pos.length) why.push(`${t.name} 无正向命中`);
-    else why.push(`${t.name} 撞 [${neg.join(',')}]`);
+    else if (neg.length) why.push(`${t.name} 撞 [${neg.join(',')}]`);
+    else why.push(`${t.name} 无正向命中`);
   }
   return matched.length
     ? { keep: true, tracks: matched, why: why.filter(w => matched.some(m => w.startsWith(m))).join(' + ') }

@@ -46,6 +46,8 @@
 > - Workday：`https://{租户}.myworkdayjobs.com/{站点名}`
 >
 > 找到某公司 ATS 板块的三条路：① 公司官网「Careers/加入我们」按钮大多直接跳转；② 聚合站（RWA / RemoteOK / Remotive / WWR）岗位的 Apply 链接就是 ATS 详情页；③ 已知公司名直接拼上面的 URL。所以「支持 Lever/SmartRecruiters」的含义是：**你在任何一家公司的 ATS 板块详情页上点 remote-jobs 书签都能用**，而不是去某个中心化列表。
+>
+> ⚠️ **裸域没有内容**：`jobs.lever.co`（不带公司名）会 302 弹回 `lever.co` 营销主站，`careers.smartrecruiters.com/` 直接 404——这不是坏了，是「ATS 无中心化列表」的直接体现。**URL 必须带 `{公司名}`**。
 
 | ATS | 详情页模式 | SSR JD 文本 | JSON-LD | CSP 禁 fetch | 分类 | apply-link 校验 |
 | --- | --- | --- | --- | --- | --- | --- |

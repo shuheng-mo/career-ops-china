@@ -23,8 +23,10 @@ export function isPortFree(port) {
 }
 
 // Spawns the real jd-inbox-server.mjs and resolves with the actual bound port.
-export function startInboxServer({ port = 0, inbox }) {
-  const child = spawn(process.execPath, [SERVER_PATH, `--port=${port}`, `--inbox=${inbox}`], {
+export function startInboxServer({ port = 0, inbox, token } = {}) {
+  const argv = [SERVER_PATH, `--port=${port}`, `--inbox=${inbox}`];
+  if (token) argv.push(`--token=${token}`);
+  const child = spawn(process.execPath, argv, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let allOut = '';

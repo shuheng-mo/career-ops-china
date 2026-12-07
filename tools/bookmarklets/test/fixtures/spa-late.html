@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backend Engineer, AI Infra at Acme AI</title>
+</head>
+<body>
+<nav>Acme AI · Careers · About</nav>
+<main>
+  <h1>Backend Engineer, AI Infra</h1>
+  <div id="root"></div>
+</main>
+<footer>© Acme AI</footer>
+<script>
+  setTimeout(() => {
+    document.getElementById('root').innerHTML = `
+      <div class="job-detail">
+        <h2>About the role</h2>
+        <p>Acme AI is hiring a Backend Engineer for its AI infrastructure team. You will build serving infrastructure for LLM workloads: batching, caching, multi-model routing and usage metering.</p>
+        <p>Requirements: strong Python or Go, experience with distributed systems, and a bias for measurable reliability.</p>
+        <p>Salary: $130,000 - $180,000 USD. Location: Remote (Americas).</p>
+      </div>`;
+  }, 2500);
+</script>
+</body>
+</html>

@@ -4,6 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// ATS 风格路径 → fixture 文件名（书签的 path-derived company/job_id 解析需要真实路径形态）
+const ALIASES = {
+  '/acme/jobs/7293456': 'greenhouse-detail.html',
+  '/binance/7c5d03b5-ce74-45b7-b38d-c46adce58047': 'lever-detail.html',
+  '/withclutch/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d': 'ashby-detail.html',
+};
+
 export function startFixtureServer(fixturesDir) {
   const root = path.resolve(fixturesDir);
   return new Promise((resolve, reject) => {
@@ -15,7 +22,10 @@ export function startFixtureServer(fixturesDir) {
         res.writeHead(400);
         return res.end('bad request');
       }
-      const full = path.resolve(root, '.' + (rel.endsWith('/') ? rel + 'index.html' : rel));
+      const alias = ALIASES[rel];
+      const full = alias
+        ? path.join(root, alias)
+        : path.resolve(root, '.' + (rel.endsWith('/') ? rel + 'index.html' : rel));
       if (full !== root && !full.startsWith(root + path.sep)) {
         res.writeHead(403);
         return res.end('forbidden');

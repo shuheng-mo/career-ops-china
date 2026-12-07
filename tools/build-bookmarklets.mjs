@@ -16,6 +16,11 @@ const META = {
     desc: '适用 80% 站点（V2EX / GitHub / 公司自有 careers / 多数 SPA）。先试这个。',
     color: '#3b82f6',
   },
+  'remote-jobs.js': {
+    label: '🌍 JD Capture (海外/远程)',
+    desc: '海外平台 + 通用 ATS（Greenhouse / Lever / Ashby / SmartRecruiters / Workday）与远程聚合站（RWA / RemoteOK / Remotive / WWR / 电鸭 / Wellfound / aidevboard 等）。JSON-LD 优先，未知站点走通用提取。能力矩阵见 docs/jd-capture-matrix.md。',
+    color: '#22c55e',
+  },
   'boss-zhipin.js': {
     label: '💼 Boss 直聘',
     desc: 'Boss 反复制 + 反爬专用。Boss 详情页必用。',

@@ -178,6 +178,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
+  // 热加载：数据（Interviews 轮次、pack、patch）在 server 端每请求实时读源，
+  // 前端只需定期重拉。可见时 60s 轮询；页面重新可见（切回标签页）立即刷一次。
+  useEffect(() => {
+    if (!data.ready || data.error) return;
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(onVisible, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [data.ready, data.error, refresh]);
+
   const value = useMemo<StudioData>(() => ({
     ...data,
     refresh,

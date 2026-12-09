@@ -12,7 +12,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { join, dirname, resolve as resolvePath } from 'path';
 import { fileURLToPath } from 'url';
 import { readProfileTracker } from './tracker-backend.mjs';
 import * as bitableModule from './backends/bitable-backend.mjs';
@@ -29,6 +29,19 @@ function formatLine(rec) {
   return `| ${rec.num} | ${rec.date} | ${rec.company} | ${rec.role} | ${rec.score} | ${rec.status} | ${rec.pdf} | ${rec.url || ''} | ${rec.report} | ${rec.notes} | ${rec.closedAt || ''} | ${rec.track || ''} |`;
 }
 
+// Bitable 看板误触「+新建」会造出 num=0 的空记录（status 继承列默认值，已多次出现）。
+// 导出层丢弃不进快照——但调用方要大声警告，真源脏了要去 Bitable 删，不能只有快照假装干净。
+export function filterGhostRows(apps) {
+  const ghosts = apps.filter((r) =>
+    !Number(r.num) ||
+    (!String(r.company || '').trim() && !String(r.role || '').trim())
+  );
+  const clean = apps.filter((r) =>
+    Number(r.num) && (String(r.company || '').trim() || String(r.role || '').trim())
+  );
+  return { clean, ghosts };
+}
+
 async function main() {
   const cfg = readProfileTracker();
   if (!cfg.bitable?.app_token || !cfg.bitable?.table_id_applications) {
@@ -38,8 +51,16 @@ async function main() {
 
   console.log(`Fetching records from Bitable...`);
   const bitableBackend = bitableModule.create(cfg);
-  const apps = await bitableBackend.listApplications();
-  console.log(`  got ${apps.length} records`);
+  const fetched = await bitableBackend.listApplications();
+  console.log(`  got ${fetched.length} records`);
+
+  const { clean: apps, ghosts } = filterGhostRows(fetched);
+  if (ghosts.length) {
+    console.warn(`⚠ 丢弃 ${ghosts.length} 条空记录（num=0 或公司+岗位全空，多为 Bitable 误触「+新建」产生）——请去 Bitable 删除真源：`);
+    for (const g of ghosts) {
+      console.warn(`   - num=${g.num} company="${g.company || ''}" role="${g.role || ''}"${g._recordId ? ` record=${g._recordId}` : ''}`);
+    }
+  }
 
   // Sort by num descending (matches current md ordering: newest first)
   apps.sort((a, b) => (b.num || 0) - (a.num || 0));
@@ -65,7 +86,9 @@ async function main() {
   console.log(`✅ Wrote ${apps.length} rows to ${APPS_FILE}`);
 }
 
-main().catch(e => {
-  console.error('❌ Sync failed:', e.message);
-  process.exit(1);
-});
+if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(e => {
+    console.error('❌ Sync failed:', e.message);
+    process.exit(1);
+  });
+}

@@ -575,20 +575,33 @@ export function registerCoreApi(root) {
         }
       }
       if (path === '/api/applications' && m === 'GET') {
-        // md 快照只读（bitable 后端下滞后于最近一次 tracker:export，如实标注）；轮次读本地 jsonl
+        // md 快照只读（bitable 后端下滞后于最近一次 tracker:export，如实标注）。
+        // 轮次：仓库工作区走 Interviews 表（interviews.mjs 双后端——bitable 读表 / md 读 jsonl），
+        // 非仓库工作区（测试临时 root）只读旁路 jsonl，不触达真实 tracker（isRepoWorkspace 契约）。
         const apps = readTrackerSnapshot(root);
-        const rounds = [];
-        try {
-          const jl = readFileSync(join(root, '..', 'data', 'interviews.jsonl'), 'utf8');
-          for (const line of jl.split('\n')) {
-            if (!line.trim()) continue;
-            try { rounds.push(JSON.parse(line)); } catch { /* 跳过坏行 */ }
+        let rounds = [];
+        let rounds_note = null;
+        if (isRepoWorkspace(root)) {
+          try {
+            const { listRounds } = await import('../../feishu/interviews.mjs');
+            rounds = await listRounds();
+          } catch (e) {
+            rounds_note = `Interviews 轮次读取失败（${e.message}）——工作台「下一场面试」为空`;
           }
-        } catch { /* 无 jsonl → 空列表 */ }
+        } else {
+          try {
+            const jl = readFileSync(join(root, '..', 'data', 'interviews.jsonl'), 'utf8');
+            for (const line of jl.split('\n')) {
+              if (!line.trim()) continue;
+              try { rounds.push(JSON.parse(line)); } catch { /* 跳过坏行 */ }
+            }
+          } catch { /* 无 jsonl → 空列表 */ }
+        }
         return json(res, 200, {
           ok: true,
           applications: apps,
           rounds,
+          ...(rounds_note ? { rounds_note } : {}),
           snapshot_note: apps.length
             ? 'tracker md 快照（bitable 后端下为最近一次导出，非实时）'
             : '未找到 tracker md 快照（data/applications.md）—— Interviews 页为空属预期',

@@ -18,7 +18,7 @@ const ACTIVE = new Set([STATES.permission_pending, STATES.connecting, STATES.rec
 const LEGAL = {
   [STATES.idle]: [STATES.permission_pending, STATES.connecting],
   [STATES.permission_pending]: [STATES.connecting, STATES.error, STATES.finished],
-  [STATES.connecting]: [STATES.recording, STATES.error, STATES.degraded],
+  [STATES.connecting]: [STATES.recording, STATES.error, STATES.degraded, STATES.finished],
   [STATES.recording]: [STATES.stopping, STATES.error, STATES.degraded],
   [STATES.degraded]: [STATES.recording, STATES.stopping, STATES.error],
   [STATES.stopping]: [STATES.finished, STATES.error],
@@ -79,9 +79,14 @@ export class CaptureSession {
   async stop() {
     if (this.stopped) return this.resources; // 幂等：资源只释放一次
     if (this.state !== STATES.finished && this.state !== STATES.error) {
-      // 未显式走 stopping 的，直接补齐到 finished（用户可随时停止）
-      if (this.state !== STATES.stopping && ACTIVE.has(this.state)) this.transition(STATES.stopping);
-      this.transition(STATES.finished);
+      if (this.state === STATES.connecting || this.state === STATES.permission_pending) {
+        // 从未开录就被中断（切页/断连/快速停止）：连接阶段直接结束，无 stopping 中间态
+        this.transition(STATES.finished);
+      } else if (this.state !== STATES.stopping && ACTIVE.has(this.state)) {
+        // 未显式走 stopping 的，直接补齐到 finished（用户可随时停止）
+        this.transition(STATES.stopping);
+        this.transition(STATES.finished);
+      }
     }
     this.stopped = true;
     this.onRelease(this.resources);

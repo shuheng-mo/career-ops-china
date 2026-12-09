@@ -318,17 +318,22 @@ export function attachWs(server, { token, root, asrConfig, createProvider: creat
     });
 
     ws.on('close', () => {
-      // 连接断开：强制资源释放（spec §9.1 停止后释放）
-      capture?.stop();
-      provider?.close();
-      fastPath?.dispose();
-      // 断连兜底：没点停止就关页的空语音场不留垃圾（stop 已处理过的场此处幂等跳过）
-      if (practiceSessionId) {
-        const sess = getSession(root, practiceSessionId);
-        if (sess && sess.source === 'studio-voice' && !sessionHasContent(root, practiceSessionId)) {
-          deleteSession(root, practiceSessionId);
+      // 连接断开：强制资源释放（spec §9.1 停止后释放）。任何异常不得击穿 close 回调
+      // （曾经 capture 未到 recording 时 stop 抛非法迁移 → 整个 server 崩溃）
+      try {
+        capture?.stop();
+        provider?.close();
+        fastPath?.dispose();
+        // 断连兜底：没点停止就关页的空语音场不留垃圾（stop 已处理过的场此处幂等跳过）
+        if (practiceSessionId) {
+          const sess = getSession(root, practiceSessionId);
+          if (sess && sess.source === 'studio-voice' && !sessionHasContent(root, practiceSessionId)) {
+            deleteSession(root, practiceSessionId);
+          }
+          practiceSessionId = null;
         }
-        practiceSessionId = null;
+      } catch (e) {
+        console.error('[ws-close] 资源释放异常（已吞掉，不再传播）:', e.message);
       }
     });
   });

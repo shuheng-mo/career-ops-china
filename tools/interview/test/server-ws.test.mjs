@@ -204,3 +204,35 @@ test('[voice] start 不带绑定参 → session 无绑定字段（向后兼容�
   srv.closeAllConnections();
   await new Promise((r) => srv.close(r));
 });
+
+test('[voice] connecting 态断连 → capture.stop 幂等收尾，server 不崩', async () => {
+  const t = preparedRoot();
+  const srv = await createStudioServer(t, { port: 0, token: 'tok' });
+  let releaseStart;
+  const gate = new Promise((r) => { releaseStart = r; });
+  const slowProvider = {
+    id: 'slow', capabilities: () => ({}), probe: async () => true,
+    start: () => gate, push() {}, async finish() {}, close() {},
+  };
+  srv.attachWs({ token: 'tok', root: t, asrConfig: { createProvider: () => slowProvider } });
+  const port = srv.address().port;
+  const { ws } = await wsOpen(`ws://127.0.0.1:${port}/ws/capture?token=tok`);
+  ws.send(JSON.stringify({ type: 'start', mode: 'real_record_only', application_num: 1342, round: '笔试' }));
+  await wait(150); // provider.start 挂起 → capture 停在 connecting
+  ws.close();      // 断连 → close handler → capture.stop()（修复前此处 throw 崩 server）
+  await wait(250);
+  releaseStart?.();
+  await wait(150);
+  // connecting 场没有落盘内容 → 空场兜底应已删除（先断言再开新连接，避免新 session 干扰计数）
+  const sessDir = join(t, 'sessions');
+  const ids = readdirSync(sessDir).filter((d) => /^[0-9a-f-]{36}$/.test(d));
+  assert.equal(ids.length, 0, `connecting 断连不留 session：${ids.length}`);
+  // server 必须还活着：新开一条连接照常工作
+  const { ws: ws2, msgs } = await wsOpen(`ws://127.0.0.1:${port}/ws/capture?token=tok`);
+  ws2.send(JSON.stringify({ type: 'start', mode: 'mock_assisted' }));
+  await wait(150);
+  assert.ok(!msgs.some((m) => m.type === 'error'), `server 应存活：${JSON.stringify(msgs)}`);
+  ws2.close();
+  srv.closeAllConnections();
+  await new Promise((r) => srv.close(r));
+});

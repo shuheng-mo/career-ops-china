@@ -177,8 +177,34 @@ export function attachWs(server, { token, root, asrConfig, createProvider: creat
         if (msg.type === 'start') {
           const mode = ['mock_assisted', 'mock_anchor', 'mock_blind', 'real_record_only'].includes(msg.mode)
             ? msg.mode : 'mock_assisted';
+          // 可选岗位绑定（真实面试转录从面试空间发起时带上）：application_num + round。
+          // 无参 = 现行为完全不变（向后兼容旧前端 tab）。
+          const VOICE_ROUND_WHITELIST = ['一面', '二面', '三面', 'HR面', '终面', '笔试'];
+          let applicationNum;
+          let round;
+          if (msg.application_num != null) {
+            const n = Number(msg.application_num);
+            if (!Number.isInteger(n) || n <= 0) {
+              send({ type: 'error', message: 'application_num 必须是正整数' });
+              return;
+            }
+            applicationNum = n;
+          }
+          if (msg.round != null) {
+            if (!VOICE_ROUND_WHITELIST.includes(msg.round) || applicationNum == null) {
+              send({ type: 'error', message: applicationNum == null
+                ? 'round 需要 application_num（从面试空间的轮次记录发起）'
+                : `round 必须是 ${VOICE_ROUND_WHITELIST.join(' / ')}` });
+              return;
+            }
+            round = msg.round;
+          }
           // 练习 session 落盘（实时链路事件可回放，spec §9.2 append-only）
-          const ps = createSession(root, { mode, source: 'studio-voice' });
+          const ps = createSession(root, {
+            mode, source: 'studio-voice',
+            ...(applicationNum != null ? { applicationNum } : {}),
+            ...(round != null ? { round } : {}),
+          });
           practiceSessionId = ps.session_id;
           capture = new CaptureSession({ sessionId: ps.session_id });
           capture.transition(CAP_STATES.permission_pending);

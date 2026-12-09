@@ -136,3 +136,71 @@ test('[P4.5] WS：final 转写落盘 events.jsonl（完整文字记录）', asyn
   srv.closeAllConnections();
   await new Promise((r) => srv.close(r));
 });
+
+// ---------------------------------------------------------------- 真实面试转录绑定（voice session）
+function findSessionJson(t) {
+  const sessDir = join(t, 'sessions');
+  const sid = readdirSync(sessDir).find((d) => /^[0-9a-f-]{36}$/.test(d));
+  return JSON.parse(readFileSync(join(sessDir, sid, 'session.json'), 'utf8'));
+}
+
+test('[voice] WS start 带 application_num+round → session.json 落盘绑定', async () => {
+  const t = preparedRoot();
+  const srv = await createStudioServer(t, { port: 0, token: 'tok' });
+  srv.attachWs({ token: 'tok', root: t, asrConfig: { createProvider: () => createMockAsrProvider() } });
+  const port = srv.address().port;
+  const { ws, msgs } = await wsOpen(`ws://127.0.0.1:${port}/ws/capture?token=tok`);
+  ws.send(JSON.stringify({ type: 'start', mode: 'real_record_only', application_num: 1342, round: '笔试' }));
+  await wait(200);
+  const session = findSessionJson(t);
+  assert.equal(session.mode, 'real_record_only');
+  assert.equal(session.application_num, 1342);
+  assert.equal(session.round, '笔试');
+  assert.ok(!msgs.some((m) => m.type === 'error'), `不应有 error：${JSON.stringify(msgs)}`);
+  ws.close();
+  srv.closeAllConnections();
+  await new Promise((r) => srv.close(r));
+});
+
+test('[voice] round 非法值拒绝；round 无 application_num 拒绝；num<=0 拒绝——均不建 session', async () => {
+  const t = preparedRoot();
+  const srv = await createStudioServer(t, { port: 0, token: 'tok' });
+  srv.attachWs({ token: 'tok', root: t, asrConfig: { createProvider: () => createMockAsrProvider() } });
+  const port = srv.address().port;
+  const sessDir = join(t, 'sessions');
+
+  const badCases = [
+    { type: 'start', mode: 'real_record_only', application_num: 1342, round: 'AI Screen' }, // 不在白名单
+    { type: 'start', mode: 'real_record_only', round: '笔试' },                             // 有 round 无 num
+    { type: 'start', mode: 'real_record_only', application_num: 0, round: '笔试' },         // num<=0
+    { type: 'start', mode: 'real_record_only', application_num: -3, round: '笔试' },
+    { type: 'start', mode: 'real_record_only', application_num: 'abc', round: '笔试' },     // 非整数
+  ];
+  for (const startMsg of badCases) {
+    const { ws, msgs } = await wsOpen(`ws://127.0.0.1:${port}/ws/capture?token=tok`);
+    ws.send(JSON.stringify(startMsg));
+    await wait(150);
+    assert.ok(msgs.some((m) => m.type === 'error'), `应拒绝：${JSON.stringify(startMsg)}`);
+    assert.equal(readdirSync(sessDir).filter((d) => /^[0-9a-f-]{36}$/.test(d)).length, 0,
+      `不应建 session：${JSON.stringify(startMsg)}`);
+    ws.close();
+  }
+  srv.closeAllConnections();
+  await new Promise((r) => srv.close(r));
+});
+
+test('[voice] start 不带绑定参 → session 无绑定字段（向后兼容练习链路）', async () => {
+  const t = preparedRoot();
+  const srv = await createStudioServer(t, { port: 0, token: 'tok' });
+  srv.attachWs({ token: 'tok', root: t, asrConfig: { createProvider: () => createMockAsrProvider() } });
+  const port = srv.address().port;
+  const { ws } = await wsOpen(`ws://127.0.0.1:${port}/ws/capture?token=tok`);
+  ws.send(JSON.stringify({ type: 'start', mode: 'mock_assisted' }));
+  await wait(200);
+  const session = findSessionJson(t);
+  assert.equal(session.application_num, null);
+  assert.equal(session.round, null);
+  ws.close();
+  srv.closeAllConnections();
+  await new Promise((r) => srv.close(r));
+});

@@ -5,6 +5,7 @@ import { AppShellApi } from './shell/AppShellApi';
 import { OverviewPage } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
 import { InterviewsPage } from './pages/Interviews';
+import { VoiceSessionPage } from './pages/VoiceSession';
 import { PracticePage } from './pages/Practice';
 import { ReplayPage } from './pages/Replay';
 
@@ -21,6 +22,7 @@ export default function AppApi() {
               <Route path="/overview" element={<OverviewPage />} />
               <Route path="/knowledge" element={<KnowledgePage />} />
               <Route path="/interviews" element={<InterviewsPage />} />
+              <Route path="/voice" element={<VoiceSessionPage />} />
               <Route path="/replay" element={<ReplayPage />} />
               <Route path="*" element={<Navigate to="/overview" replace />} />
             </Routes>

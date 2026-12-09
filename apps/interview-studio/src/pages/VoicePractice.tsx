@@ -22,8 +22,14 @@ interface HintMsg {
   questionText?: string;
 }
 
-export function VoicePracticePanel({ onFinished }: { onFinished: () => void }) {
+export function VoicePracticePanel({ onFinished, realSession }: {
+  onFinished: () => void;
+  // 真实面试转录绑定（/voice 路由）：real_record_only 模式 + WS start 透传岗位轮次，
+  // 不出练习模式选择（与练习上下文互不污染）。
+  realSession?: { applicationNum: number; round: string };
+}) {
   const [mode, setMode] = useState<PracticeModeId>('recall');
+  const isReal = !!realSession;
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState<'idle' | 'connecting' | 'recording' | 'stopping' | 'finished'>('idle');
   const [live, setLive] = useState('');
@@ -84,7 +90,9 @@ export function VoicePracticePanel({ onFinished }: { onFinished: () => void }) {
       let stopTimer: ReturnType<typeof setTimeout> | null = null;
       ws.addEventListener('open', () => {
         setState('recording');
-        ws.send(JSON.stringify({ type: 'start', mode: MODE_KIND[mode].mvpMode }));
+        ws.send(JSON.stringify(isReal
+          ? { type: 'start', mode: 'real_record_only', application_num: realSession!.applicationNum, round: realSession!.round }
+          : { type: 'start', mode: MODE_KIND[mode].mvpMode }));
         src.connect(node);
       });
       node.port.onmessage = (e) => {
@@ -134,13 +142,21 @@ export function VoicePracticePanel({ onFinished }: { onFinished: () => void }) {
   if (state === 'idle') {
     return (
       <div className="stage" style={{ padding: 20, display: 'grid', gap: 12 }} data-testid="voice-panel">
-        <SectionLabel mono="ASR provider 以启动终端为准">语音练习（实验）</SectionLabel>
-        <div className="seg">
-          {MODES.map((m) => (
-            <button key={m.id} className={mode === m.id ? 'on' : ''} onClick={() => setMode(m.id)}>{m.label}</button>
-          ))}
-        </div>
-        <div className="t-secondary">麦克风采集（16k PCM）→ 实时转写 → 按所选模式提词。语音与文字共用同一练习语义（独立/辅助），事件同路落盘。</div>
+        <SectionLabel mono="ASR provider 以启动终端为准">{isReal ? '真实面试转录（只记录不提词）' : '语音练习（实验）'}</SectionLabel>
+        {isReal ? (
+          <div className="seg">
+            <button className="on">真实面试 · 转录</button>
+          </div>
+        ) : (
+          <div className="seg">
+            {MODES.map((m) => (
+              <button key={m.id} className={mode === m.id ? 'on' : ''} onClick={() => setMode(m.id)}>{m.label}</button>
+            ))}
+          </div>
+        )}
+        <div className="t-secondary">{isReal
+          ? '麦克风采集（16k PCM）→ 实时转写 → 落盘绑定本轮次。不出任何提词或参考答案（真实面试铁律）。'
+          : '麦克风采集（16k PCM）→ 实时转写 → 按所选模式提词。语音与文字共用同一练习语义（独立/辅助），事件同路落盘。'}</div>
         <div style={{ display: 'flex', gap: 10 }}>
           <PrimaryButton data-testid="voice-start" onClick={() => setConfirming(true)}><icons.IconMic size={15} />开始语音采集</PrimaryButton>
         </div>

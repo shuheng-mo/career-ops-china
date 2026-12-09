@@ -31,6 +31,7 @@ export function InterviewsPage() {
   const nav = useNavigate();
   const [building, setBuilding] = useState<number | null>(null);
   const [importRound, setImportRound] = useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [sp, setSp] = useSearchParams();
   const [q, setQ] = useState('');
   const selectedNum = sp.get('application') ? Number(sp.get('application')) : null;
@@ -91,31 +92,67 @@ export function InterviewsPage() {
       title="面试"
       sub={`${apps.length} 条申请记录（${applications?.snapshot_note ?? 'tracker 快照'}）`}
       tools={
-        <label className="search-input">
-          <icons.IconSearch size={14} />
-          <input data-testid="api-interviews-search" placeholder="搜索公司 / 岗位 / 编号" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', position: 'relative' }}>
+          <label className="search-input">
+            <icons.IconSearch size={14} />
+            <input data-testid="api-interviews-search" placeholder="搜索公司 / 岗位 / 编号" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div style={{ position: 'relative' }}>
+            <SecondaryButton
+              data-testid="api-interviews-filter-button"
+              className="btn-sm"
+              onClick={() => setFilterOpen((v) => !v)}
+            >
+              <icons.IconFilter size={14} />筛选{activeStatuses.size ? ` · ${activeStatuses.size}` : ''}
+              <icons.IconChevronDown size={13} />
+            </SecondaryButton>
+            {filterOpen ? (
+              <>
+                <div style={{ position: 'fixed', inset: 0, zIndex: 50 }} onClick={() => setFilterOpen(false)} />
+                <div
+                  className="panel"
+                  style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 268, padding: 14, zIndex: 60 }}
+                  data-testid="api-interviews-filter"
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
+                    <span className="section-label">按状态筛选</span>
+                    {activeStatuses.size ? (
+                      <button
+                        className="t-caption"
+                        style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--d-brand-accent)' }}
+                        data-testid="api-status-chip-全部"
+                        onClick={() => updateParams((p) => p.delete('status'))}
+                      >清除全部</button>
+                    ) : null}
+                  </div>
+                  {presentStatuses.map((s) => {
+                    const on = activeStatuses.has(s);
+                    const count = apps.filter((a) => !a.status.startsWith('SKIP') && !a.status.startsWith('Discarded') && (a.status || '未知') === s).length;
+                    return (
+                      <button
+                        key={s}
+                        className="row-card"
+                        style={{ width: '100%', textAlign: 'left', marginBottom: 6, cursor: 'pointer' }}
+                        data-testid={`api-status-chip-${s}`}
+                        onClick={() => toggleStatus(s)}
+                      >
+                        <span
+                          style={{ width: 14, height: 14, borderRadius: 4, display: 'grid', placeItems: 'center', flex: 'none', border: '1px solid var(--d-border-strong)', background: on ? 'var(--d-brand)' : 'transparent' }}
+                        >{on ? <icons.IconCheck size={11} /> : null}</span>
+                        <span style={{ flex: 1, minWidth: 0 }}>{s}</span>
+                        <span className="t-caption num">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
       }
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 380px) minmax(0, 1fr)', gap: 16, flex: 1, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, overflowY: 'auto', minHeight: 0 }} data-testid="api-interviews-list">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }} data-testid="api-interviews-filter">
-            <span
-              className="chip"
-              style={{ cursor: 'pointer', opacity: activeStatuses.size ? 0.55 : 1 }}
-              data-testid="api-status-chip-全部"
-              onClick={() => updateParams((p) => p.delete('status'))}
-            >全部</span>
-            {presentStatuses.map((s) => (
-              <span
-                key={s}
-                className={`chip${activeStatuses.has(s) ? ` ${STATUS_TONE[s] || 'chip-brand'}` : ''}`}
-                style={{ cursor: 'pointer' }}
-                data-testid={`api-status-chip-${s}`}
-                onClick={() => toggleStatus(s)}
-              >{s}</span>
-            ))}
-          </div>
           {rows.map((a) => (
             <button
               key={a.num}

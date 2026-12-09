@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, appendFileSy
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const PORT = 5196;
+const PORT = 5197;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const REPO = resolve(process.cwd(), '..', '..');
 const CLI = join(REPO, 'tools', 'interview', 'cli.mjs');
@@ -69,7 +69,7 @@ test.afterAll(async () => {
 
 async function openInterviews(page: import('@playwright/test').Page, query = '') {
   await page.goto(`${ORIGIN}/interviews${query}`);
-  await page.waitForSelector('[data-testid="api-interviews-filter"]');
+  await page.waitForSelector('[data-testid="api-interviews-filter-button"]');
 }
 
 test('M5-1 四状态徽章分色：Interview 紫 / Applied 蓝 / Contacted 中性 / Rejected 琥珀', async ({ page }) => {
@@ -91,6 +91,7 @@ test('M5-2 筛选多选并集 + 全部重置', async ({ page }) => {
       (els) => els.map((e) => e.getAttribute('data-testid')));
 
   expect(await visibleNums()).toHaveLength(4);
+  await page.getByTestId('api-interviews-filter-button').click();
   await page.getByTestId('api-status-chip-Interview').click();
   expect(await visibleNums()).toEqual(['api-app-990001']);
   await page.getByTestId('api-status-chip-Applied').click();
@@ -106,6 +107,7 @@ test('M5-2 筛选多选并集 + 全部重置', async ({ page }) => {
 test('M5-3 筛选与搜索叠加：Interview 筛选下搜索 990002 → 空态', async ({ page }) => {
   await page.goto(serverUrl);
   await openInterviews(page);
+  await page.getByTestId('api-interviews-filter-button').click();
   await page.getByTestId('api-status-chip-Interview').click();
   await page.getByTestId('api-interviews-search').fill('990002');
   await expect(page.getByText('无匹配申请')).toBeVisible();
@@ -129,9 +131,10 @@ test('M5-5 URL 深链 ?status=Interview,Applied 直开筛选态', async ({ page 
   const nums = await page.locator('[data-testid="api-interviews-list"] button[data-testid^="api-app-"]').evaluateAll(
     (els) => els.map((e) => e.getAttribute('data-testid')));
   expect(nums.sort()).toEqual(['api-app-990001', 'api-app-990002']);
-  // 选中态 chip 有语义色类
-  await expect(page.getByTestId('api-status-chip-Interview')).toHaveClass(/chip-brand/);
-  await expect(page.getByTestId('api-status-chip-Applied')).toHaveClass(/chip-info/);
+  // 按钮计数徽标 + 面板行选中态（打开面板断言）
+  await expect(page.getByTestId('api-interviews-filter-button')).toContainText('2');
+  await page.getByTestId('api-interviews-filter-button').click();
+  await expect(page.getByTestId('api-status-chip-Interview').locator('span').first()).toHaveCSS('background-color', /rgb\(124, 58, 237|rgb\(109, 40, 217/);
 });
 
 // ---------------------------------------------------------------- 对比度（chip-info 新语义色，两主题 ≥ 4.5）
@@ -154,9 +157,10 @@ for (const theme of ['dark', 'light'] as const) {
     await openInterviews(page);
     await page.evaluate((t) => localStorage.setItem('interview-studio-theme', t), theme);
     await page.reload();
-    await page.waitForSelector('[data-testid="api-interviews-filter"]');
-    await page.getByTestId('api-status-chip-Applied').click(); // 选中 → chip-info 可见
-    const { fg, bg } = await page.getByTestId('api-status-chip-Applied').evaluate((el) => ({
+    await page.waitForSelector('[data-testid="api-interviews-filter-button"]');
+    // chip-info 的文字色/底色来自 CSS 变量——直接在列表徽章上取（Applied 行 chip-info）
+    const rowChip = page.locator('[data-testid="api-app-990002"] .chip');
+    const { fg, bg } = await rowChip.evaluate((el) => ({
       fg: getComputedStyle(el).color,
       bg: getComputedStyle(el).backgroundColor,
     }));

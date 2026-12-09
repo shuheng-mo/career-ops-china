@@ -34,3 +34,4 @@ export const IconChevronDown = (p: { size?: number }) => <S {...p}><path d="m6 9
 export const IconBook = (p: { size?: number }) => <S {...p}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></S>;
 export const IconRefresh = (p: { size?: number }) => <S {...p}><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" /><path d="M21 3v5h-5" /></S>;
 export const IconPause = (p: { size?: number }) => <S {...p}><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></S>;
+export const IconFilter = (p: { size?: number }) => <S {...p}><path d="M3 5h18l-7 8.5V19l-4 3v-8.5L3 5Z" /></S>;

@@ -198,8 +198,12 @@ a:hover { text-decoration: underline; }
   color: var(--d-text);
 }
 .btn-secondary:hover { border-color: var(--d-brand); color: var(--d-brand-accent); }
-.btn-ghost { color: var(--d-text-2); }
-.btn-ghost:hover { color: var(--d-text); background: var(--d-surface-2); }
+.btn-ghost {
+  color: var(--d-text-2);
+  border: 1px solid var(--d-border);
+  background: var(--d-surface);
+}
+.btn-ghost:hover { color: var(--d-brand-accent); border-color: var(--d-brand); background: var(--d-surface-2); }
 .btn-danger-ghost { color: var(--d-warn); }
 .btn-danger-ghost:hover { background: var(--d-warn-tint); }
 .btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 7px; }

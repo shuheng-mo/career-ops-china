@@ -50,7 +50,7 @@ export function VoicePracticePanel({ onFinished, realSession }: {
   const teardown = useCallback(() => {
     try { nodeRef.current?.disconnect(); } catch { /* 已断 */ }
     try { streamRef.current?.getTracks().forEach((t) => t.stop()); } catch { /* 已停 */ }
-    try { ctxRef.current?.close(); } catch { /* 已关 */ }
+    try { ctxRef.current?.close().catch(() => { /* 已关 */ }); } catch { /* 已关 */ }
     try { wsRef.current?.close(); } catch { /* 已断 */ }
     nodeRef.current = null; streamRef.current = null; ctxRef.current = null; wsRef.current = null;
   }, []);

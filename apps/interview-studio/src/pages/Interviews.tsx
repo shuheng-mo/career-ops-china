@@ -1,16 +1,18 @@
 // Interviews 面试空间（api 模式，M1 只读）：tracker md 快照 + 本地轮次 jsonl + 真实 Pack 列表。
 // 日期/状态未知如实显示「未知」；Pack 构建/冻结写入口 M3 接入。
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Page } from '../shell/PageFrame';
 import { useStudio } from '../state/source';
 import { PrimaryButton, SecondaryButton, SectionLabel, EmptyState, Modal } from '../components/ui';
+import { ImportTranscriptModal } from '../components/ImportTranscriptModal';
 import { Md } from '../components/Md';
 import * as icons from '../components/icons';
 import type { PackRow } from '../api/client';
 import { api } from '../state/source';
 
 const RESULT_TONE: Record<string, string> = { 通过: 'chip-ok', 挂: 'chip-warn', 待定: 'chip-brand' };
+const MODE_LABEL: Record<string, string> = { mock_assisted: '完整提词', mock_anchor: '锚点', mock_blind: '盲测', real_record_only: '真实转录', historical_import: '导入' };
 
 // 岗位状态分色（ Interview=进行中紫 / Offer=成功绿 / Rejected·Blocked=受阻琥珀 /
 // Applied·Responded=等待中蓝 / 其余中性灰）。未知状态回退基类不崩溃。
@@ -25,8 +27,10 @@ const STATUS_TONE: Record<string, string> = {
 const STATUS_ORDER = ['Interview', 'Offer', 'Responded', 'Applied', 'Contacted', 'Evaluated', 'Blocked', 'Rejected'];
 
 export function InterviewsPage() {
-  const { ready, error, refresh, applications, packs } = useStudio();
+  const { ready, error, refresh, applications, packs, sessions } = useStudio();
+  const nav = useNavigate();
   const [building, setBuilding] = useState<number | null>(null);
+  const [importRound, setImportRound] = useState<string | null>(null);
   const [sp, setSp] = useSearchParams();
   const [q, setQ] = useState('');
   const selectedNum = sp.get('application') ? Number(sp.get('application')) : null;
@@ -151,16 +155,52 @@ export function InterviewsPage() {
               <SectionLabel mono={`${selectedRounds.length}`}>轮次记录</SectionLabel>
               {selectedRounds.length ? (
                 <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                  {selectedRounds.map((r, i) => (
-                    <div key={i} className="row-card">
-                      <span className={`chip ${RESULT_TONE[r.result] || ''}`}>{r.result || '未知'}</span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: 600 }}>{r.round}{r.format ? ` · ${r.format}` : ''}</span>
-                        <span className="t-secondary num">{r.date || '日期未知'}</span>
-                        {r.feedback ? <span className="t-content" style={{ display: 'block', marginTop: 2 }}>「{r.feedback}」</span> : null}
-                      </span>
-                    </div>
-                  ))}
+                  {selectedRounds.map((r, i) => {
+                    const roundSessions = sessions.filter((s) => s.applicationNum === selectedNum && s.round === r.round);
+                    return (
+                      <div key={i} style={{ display: 'grid', gap: 6 }}>
+                        <div className="row-card">
+                          <span className={`chip ${RESULT_TONE[r.result] || ''}`}>{r.result || '未知'}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', fontWeight: 600 }}>{r.round}{r.format ? ` · ${r.format}` : ''}</span>
+                            <span className="t-secondary num">{r.date || '日期未知'}</span>
+                            {r.feedback ? <span className="t-content" style={{ display: 'block', marginTop: 2 }}>「{r.feedback}」</span> : null}
+                          </span>
+                          <span style={{ display: 'grid', gap: 6, justifyItems: 'stretch' }}>
+                            <SecondaryButton
+                              className="btn-sm"
+                              data-testid={`api-round-voice-${r.round}`}
+                              onClick={() => nav(`/voice?application=${selectedNum}&round=${encodeURIComponent(r.round)}`)}
+                            ><icons.IconMic size={14} />实时转录</SecondaryButton>
+                            <SecondaryButton
+                              className="btn-sm"
+                              data-testid={`api-round-import-${r.round}`}
+                              onClick={() => setImportRound(r.round)}
+                            ><icons.IconDoc size={14} />导入转录</SecondaryButton>
+                          </span>
+                        </div>
+                        {roundSessions.length ? (
+                          <div style={{ display: 'grid', gap: 6, paddingLeft: 14 }}>
+                            {roundSessions.map((s) => (
+                              <button
+                                key={s.id}
+                                className="row-card"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                data-testid={`api-round-session-${r.round}`}
+                                onClick={() => nav(`/replay?session=${s.id}`)}
+                              >
+                                <span className={`chip ${s.kind === 'real' ? 'chip-brand' : ''}`}>{(s.mode && MODE_LABEL[s.mode]) || s.mode || '会话'}</span>
+                                <span style={{ flex: 1, minWidth: 0 }} className="t-secondary">{s.detail}</span>
+                                <span className="t-caption num">{s.date}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="t-caption" style={{ paddingLeft: 14 }}>该轮次暂无转写记录——面试中用「实时转录」，或事后「导入转录」。</div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="t-secondary" style={{ marginTop: 10 }}>
@@ -191,6 +231,13 @@ export function InterviewsPage() {
         )}
       </div>
       {building !== null ? <BuildPackModal num={building} onClose={() => setBuilding(null)} onDone={() => { setBuilding(null); refresh(); }} /> : null}
+      {importRound !== null && selectedNum ? (
+        <ImportTranscriptModal
+          prefill={{ application_num: selectedNum, round: importRound }}
+          onClose={() => setImportRound(null)}
+          onDone={() => { setImportRound(null); refresh(); }}
+        />
+      ) : null}
     </Page>
   );
 }

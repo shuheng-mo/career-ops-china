@@ -2,7 +2,7 @@
 // M3 模式：隔离临时 root + 虚构 tracker 快照（多状态行）。
 import { test, expect } from '@playwright/test';
 import { spawn, execSync } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -56,6 +56,9 @@ test.beforeAll(async () => {
   writeFileSync(join(root, 'data', 'applications.md'),
     '# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes | track |\n|---|---|---|---|---|---|---|---|---|---|\n'
     + mdLines + '\n');
+  // 轮次 jsonl（非仓库工作区读旁路文件）——990001 一条待定笔试（voice/import 入口的挂靠点）
+  writeFileSync(join(root, 'data', 'interviews.jsonl'),
+    JSON.stringify({ num: 990001, company: '虚构科技', round: '笔试', date: '2026-12-18', format: '电话', result: '待定', feedback: '' }) + '\n');
   serverUrl = await startServer(root);
 });
 
@@ -161,3 +164,43 @@ for (const theme of ['dark', 'light'] as const) {
     expect(ratio, `chip-info ${theme} fg=${fg} bg=${bg}`).toBeGreaterThan(4.5);
   });
 }
+
+// ---------------------------------------------------------------- 轮次转录入口 + 会话关联（C3）
+test('M5-7 轮次行转录入口：实时转录跳 /voice 带参；导入弹窗预填绑定只读', async ({ page }) => {
+  await page.goto(serverUrl);
+  await page.goto(`${ORIGIN}/interviews?application=990001`);
+  await page.waitForSelector('[data-testid="api-interviews-detail"]');
+
+  // 实时转录 → /voice?application=990001&round=笔试 → 绑定条可见
+  await page.getByTestId('api-round-voice-笔试').click();
+  await page.waitForSelector('[data-testid="voice-binding"]');
+  await expect(page.getByTestId('voice-binding')).toContainText('#990001');
+  await expect(page.getByTestId('voice-binding')).toContainText('虚构科技');
+  await expect(page.getByTestId('voice-binding')).toContainText('笔试');
+
+  // 导入转录 → modal 预填只读
+  await page.goto(`${ORIGIN}/interviews?application=990001`);
+  await page.waitForSelector('[data-testid="api-interviews-detail"]');
+  await page.getByTestId('api-round-import-笔试').click();
+  await expect(page.getByTestId('import-prefill')).toContainText('#990001');
+  await expect(page.getByTestId('import-app')).toHaveValue('990001');
+  await expect(page.getByTestId('import-app')).toHaveAttribute('readonly', '');
+  await expect(page.locator('select').first()).toBeDisabled();
+  await page.getByRole('button', { name: '取消' }).click();
+});
+
+test('M5-8 导入转录绑定轮次 → 会话出现在轮次下并跳 Replay', async ({ page }) => {
+  await page.goto(serverUrl);
+  await page.goto(`${ORIGIN}/interviews?application=990001`);
+  await page.waitForSelector('[data-testid="api-interviews-detail"]');
+  await page.getByTestId('api-round-import-笔试').click();
+  await page.getByTestId('import-text').fill('面试官：请介绍你的检索架构。\n我：BM25 加向量混合，再过 cross-encoder 重排。\n面试官：权限怎么控？\n我：生成前过滤加 SELECT-only。');
+  await page.getByTestId('import-go').click();
+  await page.waitForTimeout(1200); // onDone → refresh
+  await page.waitForSelector('[data-testid="api-round-session-笔试"]');
+  await expect(page.getByTestId('api-round-session-笔试')).toContainText('导入');
+  // 点击 → Replay 详情
+  await page.getByTestId('api-round-session-笔试').click();
+  await page.waitForSelector('[data-testid="api-replay-detail"]');
+  await expect(page.getByTestId('api-replay-detail')).toContainText('检索架构');
+});

@@ -1,10 +1,11 @@
 // App Shell（api 模式）：与 demo 同布局（NavigationRail + Page），无演示控件。
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { LogoMark } from '../components/LogoMark';
 import { GhostButton, Modal, SecondaryButton } from '../components/ui';
 import * as icons from '../components/icons';
 import { useApiTheme, useStudio } from '../state/source';
+import { useVoiceCapture } from '../state/voiceCapture';
 
 export { Page } from './PageFrame';
 
@@ -15,6 +16,27 @@ const NAV = [
   { to: '/practice', label: '练习', icon: icons.IconMic },
   { to: '/replay', label: '复盘', icon: icons.IconHistory, badge: true },
 ];
+
+// 全局转录指示条：录制中且不在 /voice 页时显示——切页转录继续，一眼可回。
+function VoiceActiveBar() {
+  const { state, binding } = useVoiceCapture();
+  const loc = useLocation();
+  if ((state !== 'recording' && state !== 'connecting' && state !== 'stopping') || loc.pathname === '/voice') return null;
+  const backTo = binding ? `/voice?application=${binding.applicationNum}&round=${encodeURIComponent(binding.round)}` : '/voice';
+  return (
+    <NavLink
+      to={backTo}
+      data-testid="voice-active-bar"
+      className="warn-bar"
+      style={{ position: 'fixed', bottom: 18, left: '50%', transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}
+    >
+      <span className="chip chip-ok chip-lg" style={{ color: 'var(--d-ok)' }}>● {state === 'recording' ? '实时转录进行中' : state === 'stopping' ? '转录收尾中…' : '转录连接中…'}</span>
+      <span className="t-secondary">
+        {binding ? `#${binding.applicationNum} · ${binding.round} · ` : ''}切页不中断——点击返回转录页
+      </span>
+    </NavLink>
+  );
+}
 
 export function AppShellApi({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState(false);
@@ -39,6 +61,7 @@ export function AppShellApi({ children }: { children: React.ReactNode }) {
       </nav>
       <main className="page">{children}</main>
       {settings ? <SettingsModalApi theme={theme} setTheme={setTheme} onClose={() => setSettings(false)} /> : null}
+      <VoiceActiveBar />
     </div>
   );
 }

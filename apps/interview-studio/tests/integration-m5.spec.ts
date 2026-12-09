@@ -1,0 +1,163 @@
+// M5 集成验收：面试空间列表 UX —— status 筛选（多选/叠加/深链）、状态分色、编号醒目。
+// M3 模式：隔离临时 root + 虚构 tracker 快照（多状态行）。
+import { test, expect } from '@playwright/test';
+import { spawn, execSync } from 'node:child_process';
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const PORT = 5196;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const REPO = resolve(process.cwd(), '..', '..');
+const CLI = join(REPO, 'tools', 'interview', 'cli.mjs');
+const DIST = join(REPO, 'apps', 'interview-studio', 'dist');
+
+let serverUrl = '';
+let child: ReturnType<typeof spawn> | null = null;
+let root = '';
+
+async function startServer(rootDir: string) {
+  const isolatedCfg = join(rootDir, 'no-profile.yml');
+  child = spawn(process.execPath, [CLI, 'studio', '--root', join(rootDir, 'interview-prep'), '--port', String(PORT), '--config', isolatedCfg], {
+    cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  return new Promise<string>((resolvePromise, reject) => {
+    const timer = setTimeout(() => reject(new Error(`server 启动超时：${out}`)), 15_000);
+    child!.stdout!.on('data', (d: Buffer) => {
+      out += String(d);
+      const m = out.match(/token=([0-9a-f]+)/);
+      if (m) { clearTimeout(timer); resolvePromise(`${ORIGIN}/?token=${m[1]}`); }
+    });
+    child!.stderr!.on('data', (d: Buffer) => { out += String(d); });
+    child!.on('exit', (code: number | null) => { clearTimeout(timer); reject(new Error(`server 退出（${code}）`)); });
+  });
+}
+
+test.describe.configure({ mode: 'serial' });
+
+const SEED_ROWS = [
+  ['990001', '2026-11-20', '虚构科技', 'AI 应用工程师', '4.5/5', 'Interview', 'ai-app'],
+  ['990002', '2026-11-21', '南极招聘', '平台工程师', '4.0/5', 'Applied', 'ai-app'],
+  ['990003', '2026-11-22', '北极公司', '数据工程师', '3.8/5', 'Contacted', 'ai-app'],
+  ['990004', '2026-11-23', '西洲集团', '后端工程师', '3.5/5', 'Rejected', 'ai-app'],
+] as const;
+
+test.beforeAll(async () => {
+  if (!existsSync(DIST)) execSync('npm run build', { cwd: join(REPO, 'apps', 'interview-studio'), stdio: 'inherit' });
+  root = mkdtempSync(join(tmpdir(), 'iv-studio-m5-'));
+  const ivRoot = join(root, 'interview-prep');
+  for (const d of ['knowledge/blocks', 'knowledge/versions', 'sessions', 'reviews', 'packs', 'patches', 'drafts', 'imports', 'cache', 'eval-private']) {
+    mkdirSync(join(ivRoot, d), { recursive: true });
+  }
+  mkdirSync(join(root, 'data'), { recursive: true });
+  const mdLines = SEED_ROWS.map(([num, date, co, role, score, status, track]) =>
+    `| ${num} | ${date} | ${co} | ${role} | ${score} | ${status} | ✅ |  | M5 集成 | ${track} |`).join('\n');
+  writeFileSync(join(root, 'data', 'applications.md'),
+    '# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes | track |\n|---|---|---|---|---|---|---|---|---|---|\n'
+    + mdLines + '\n');
+  serverUrl = await startServer(root);
+});
+
+test.afterAll(async () => {
+  child?.kill('SIGKILL');
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+async function openInterviews(page: import('@playwright/test').Page, query = '') {
+  await page.goto(`${ORIGIN}/interviews${query}`);
+  await page.waitForSelector('[data-testid="api-interviews-filter"]');
+}
+
+test('M5-1 四状态徽章分色：Interview 紫 / Applied 蓝 / Contacted 中性 / Rejected 琥珀', async ({ page }) => {
+  await page.goto(serverUrl);
+  await openInterviews(page);
+  const expectClass = (num: string, cls: string) =>
+    expect(page.locator(`[data-testid="api-app-${num}"] .chip`)).toHaveClass(new RegExp(`chip( ${cls})?$`));
+  await expectClass('990001', 'chip-brand');
+  await expectClass('990002', 'chip-info');
+  await expectClass('990003', 'chip');
+  await expectClass('990004', 'chip-warn');
+});
+
+test('M5-2 筛选多选并集 + 全部重置', async ({ page }) => {
+  await page.goto(serverUrl);
+  await openInterviews(page);
+  const visibleNums = async () =>
+    page.locator('[data-testid="api-interviews-list"] button[data-testid^="api-app-"]').evaluateAll(
+      (els) => els.map((e) => e.getAttribute('data-testid')));
+
+  expect(await visibleNums()).toHaveLength(4);
+  await page.getByTestId('api-status-chip-Interview').click();
+  expect(await visibleNums()).toEqual(['api-app-990001']);
+  await page.getByTestId('api-status-chip-Applied').click();
+  expect((await visibleNums()).sort()).toEqual(['api-app-990001', 'api-app-990002']);
+  // 再点一次取消 → 只剩 Interview
+  await page.getByTestId('api-status-chip-Applied').click();
+  expect(await visibleNums()).toEqual(['api-app-990001']);
+  // 全部重置
+  await page.getByTestId('api-status-chip-全部').click();
+  expect(await visibleNums()).toHaveLength(4);
+});
+
+test('M5-3 筛选与搜索叠加：Interview 筛选下搜索 990002 → 空态', async ({ page }) => {
+  await page.goto(serverUrl);
+  await openInterviews(page);
+  await page.getByTestId('api-status-chip-Interview').click();
+  await page.getByTestId('api-interviews-search').fill('990002');
+  await expect(page.getByText('无匹配申请')).toBeVisible();
+  await page.getByTestId('api-interviews-search').fill('990001');
+  await expect(page.getByTestId('api-app-990001')).toBeVisible();
+});
+
+test('M5-4 编号醒目色 ≠ 日期灰字', async ({ page }) => {
+  await page.goto(serverUrl);
+  await openInterviews(page);
+  const row = page.locator('[data-testid="api-app-990001"]');
+  const numColor = await row.locator('span[style*="brand-accent"]').evaluate((el) => getComputedStyle(el).color);
+  const dateColor = await row.locator('.t-caption').evaluate((el) => getComputedStyle(el).color);
+  expect(numColor).not.toBe(dateColor);
+  expect(numColor).not.toBe('rgb(0, 0, 0)');
+});
+
+test('M5-5 URL 深链 ?status=Interview,Applied 直开筛选态', async ({ page }) => {
+  await page.goto(serverUrl);
+  await openInterviews(page, '?status=Interview,Applied');
+  const nums = await page.locator('[data-testid="api-interviews-list"] button[data-testid^="api-app-"]').evaluateAll(
+    (els) => els.map((e) => e.getAttribute('data-testid')));
+  expect(nums.sort()).toEqual(['api-app-990001', 'api-app-990002']);
+  // 选中态 chip 有语义色类
+  await expect(page.getByTestId('api-status-chip-Interview')).toHaveClass(/chip-brand/);
+  await expect(page.getByTestId('api-status-chip-Applied')).toHaveClass(/chip-info/);
+});
+
+// ---------------------------------------------------------------- 对比度（chip-info 新语义色，两主题 ≥ 4.5）
+function wcagRatio(fg: string, bg: string): number {
+  const lum = (rgb: string) => {
+    const m = rgb.match(/\d+/g)!.map(Number);
+    const lin = [m[0], m[1], m[2]].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+  const l1 = lum(fg), l2 = lum(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`M5-6 ${theme} 主题 chip-info 文字对比度 ≥ 4.5:1`, async ({ page }) => {
+    await page.goto(serverUrl);
+    await openInterviews(page);
+    await page.evaluate((t) => localStorage.setItem('interview-studio-theme', t), theme);
+    await page.reload();
+    await page.waitForSelector('[data-testid="api-interviews-filter"]');
+    await page.getByTestId('api-status-chip-Applied').click(); // 选中 → chip-info 可见
+    const { fg, bg } = await page.getByTestId('api-status-chip-Applied').evaluate((el) => ({
+      fg: getComputedStyle(el).color,
+      bg: getComputedStyle(el).backgroundColor,
+    }));
+    const ratio = wcagRatio(fg, bg);
+    expect(ratio, `chip-info ${theme} fg=${fg} bg=${bg}`).toBeGreaterThan(4.5);
+  });
+}

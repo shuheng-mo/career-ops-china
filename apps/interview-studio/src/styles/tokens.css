@@ -29,6 +29,8 @@
   --d-ok-tint: #1b2a22;
   --d-warn: #d9a93c;
   --d-warn-tint: #2b2415;
+  --d-info: #79b9ec;
+  --d-info-tint: #16222e;
   --d-on-brand: #ffffff;
   --d-glow-logo: #7c3aed55;
   --d-shadow-stage: #00000040;
@@ -94,6 +96,8 @@
   --d-ok-tint: #e9f6ee;
   --d-warn: #9a6700;
   --d-warn-tint: #fbf3e2;
+  --d-info: #1d5fae;
+  --d-info-tint: #e8f1fb;
   --d-glow-logo: #7c3aed26;
   /* light：大面板零阴影（v1.0），层次靠边框 */
   --d-shadow-stage: #1a142600;

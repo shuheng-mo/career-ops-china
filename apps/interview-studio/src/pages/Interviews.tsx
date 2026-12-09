@@ -12,12 +12,36 @@ import { api } from '../state/source';
 
 const RESULT_TONE: Record<string, string> = { 通过: 'chip-ok', 挂: 'chip-warn', 待定: 'chip-brand' };
 
+// 岗位状态分色（ Interview=进行中紫 / Offer=成功绿 / Rejected·Blocked=受阻琥珀 /
+// Applied·Responded=等待中蓝 / 其余中性灰）。未知状态回退基类不崩溃。
+const STATUS_TONE: Record<string, string> = {
+  Interview: 'chip-brand',
+  Offer: 'chip-ok',
+  Rejected: 'chip-warn',
+  Blocked: 'chip-warn',
+  Applied: 'chip-info',
+  Responded: 'chip-info',
+};
+const STATUS_ORDER = ['Interview', 'Offer', 'Responded', 'Applied', 'Contacted', 'Evaluated', 'Blocked', 'Rejected'];
+
 export function InterviewsPage() {
   const { ready, error, refresh, applications, packs } = useStudio();
   const [building, setBuilding] = useState<number | null>(null);
   const [sp, setSp] = useSearchParams();
   const [q, setQ] = useState('');
   const selectedNum = sp.get('application') ? Number(sp.get('application')) : null;
+  const activeStatuses = new Set((sp.get('status') || '').split(',').filter(Boolean));
+
+  const updateParams = (mut: (p: URLSearchParams) => void) => {
+    const p = new URLSearchParams(sp);
+    mut(p);
+    setSp(p);
+  };
+  const toggleStatus = (s: string) => updateParams((p) => {
+    const next = new Set((p.get('status') || '').split(',').filter(Boolean));
+    if (next.has(s)) next.delete(s); else next.add(s);
+    if (next.size) p.set('status', [...next].join(',')); else p.delete('status');
+  });
 
   if (!ready) {
     return (
@@ -34,7 +58,16 @@ export function InterviewsPage() {
   const rows = apps
     .filter((a) => !q || a.company.includes(q) || a.role.includes(q) || String(a.num).includes(q))
     .filter((a) => !a.status.startsWith('SKIP') && !a.status.startsWith('Discarded'))
+    .filter((a) => !activeStatuses.size || activeStatuses.has(a.status || '未知'))
     .sort((a, b) => b.num - a.num);
+  // 筛选 chip 数据驱动：只列快照里实际出现的状态（固定语义序，未知垫底）
+  const presentStatuses = [...new Set(apps
+    .filter((a) => !a.status.startsWith('SKIP') && !a.status.startsWith('Discarded'))
+    .map((a) => a.status || '未知'))]
+    .sort((x, y) => {
+      const ix = STATUS_ORDER.indexOf(x), iy = STATUS_ORDER.indexOf(y);
+      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y);
+    });
   const selected = apps.find((a) => a.num === selectedNum) || null;
   const selectedRounds = selectedNum ? rounds.filter((r) => r.num === selectedNum) : [];
   const selectedPacks = selectedNum ? packs.filter((p) => p.application_num === selectedNum) : [];
@@ -62,12 +95,29 @@ export function InterviewsPage() {
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 380px) minmax(0, 1fr)', gap: 16, flex: 1, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, overflowY: 'auto', minHeight: 0 }} data-testid="api-interviews-list">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }} data-testid="api-interviews-filter">
+            <span
+              className="chip"
+              style={{ cursor: 'pointer', opacity: activeStatuses.size ? 0.55 : 1 }}
+              data-testid="api-status-chip-全部"
+              onClick={() => updateParams((p) => p.delete('status'))}
+            >全部</span>
+            {presentStatuses.map((s) => (
+              <span
+                key={s}
+                className={`chip${activeStatuses.has(s) ? ` ${STATUS_TONE[s] || 'chip-brand'}` : ''}`}
+                style={{ cursor: 'pointer' }}
+                data-testid={`api-status-chip-${s}`}
+                onClick={() => toggleStatus(s)}
+              >{s}</span>
+            ))}
+          </div>
           {rows.map((a) => (
             <button
               key={a.num}
               className={`row-card${selectedNum === a.num ? ' selected' : ''}`}
               style={{ width: '100%', textAlign: 'left', marginBottom: 8 }}
-              onClick={() => setSp(`application=${a.num}`)}
+              onClick={() => updateParams((p) => p.set('application', String(a.num)))}
               data-testid={`api-app-${a.num}`}
             >
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -75,12 +125,15 @@ export function InterviewsPage() {
                 <span className="t-secondary">{a.role}</span>
               </span>
               <span style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
-                <span className="chip">{a.status || '未知'}</span>
-                <span className="t-caption num">#{a.num} · {a.date || '日期未知'}</span>
+                <span className={STATUS_TONE[a.status] ? `chip ${STATUS_TONE[a.status]}` : 'chip'}>{a.status || '未知'}</span>
+                <span className="t-caption num">
+                  <span className="num" style={{ color: 'var(--d-brand-accent)', fontWeight: 600 }}>#{a.num}</span>
+                  {' · '}{a.date || '日期未知'}
+                </span>
               </span>
             </button>
           ))}
-          {!rows.length ? <EmptyState title="无匹配申请" desc="换个关键词。" /> : null}
+          {!rows.length ? <EmptyState title="无匹配申请" desc="换个关键词或清空状态筛选。" /> : null}
         </div>
 
         {selected ? (

@@ -221,6 +221,7 @@ a:hover { text-decoration: underline; }
 .chip-brand { background: var(--d-brand-tint); border-color: var(--d-brand); color: var(--d-brand-accent); }
 .chip-ok { background: var(--d-ok-tint); border-color: var(--d-ok); color: var(--d-ok); }
 .chip-warn { background: var(--d-warn-tint); border-color: var(--d-warn); color: var(--d-warn); }
+.chip-info { background: var(--d-info-tint); border-color: var(--d-info); color: var(--d-info); }
 .chip-locked {
   background: transparent;
   border: 1px dashed var(--d-border-strong);
